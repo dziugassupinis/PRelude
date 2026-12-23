@@ -14,7 +14,7 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   receding 6.7, still 6.7, storm 6.9, wave 7.0, blizzard 3.7, slide 7.3, night 4.9, lights 5.0, drift 3.8, squids 4.3, avenue 4.3 ms.
   Learned: `scripts/look.ts` didn't know `shore` and `storm` and silently photographed the moment before. Unknown names are an error now.
 - [x] **1. Mirrors.** `mirror.ts`, used by the sea and the puddles. Follows the ray through the half-size distances that `contact.ts` already leaves behind, and through a
-  half-size copy of the finished picture, written in the same pass. 16 steps for clear water, 6 for rough. The guiding light has no depth, so its reflection is worked out.
+  half-size copy of the finished picture, written in the same pass. 16 steps for clear water, 6 for rough (more since the first walk, see below). The guiding light has no depth, so its reflection is worked out.
   The great wave is also known as a plain wall (`wall`), for rays that leave the picture. Costs 0.2 ms in the evening and 0.8 to 1.1 ms in the storm: evening 7.6, shore 7.7,
   receding 7.7, still 7.6, storm 7.9, wave 8.1 ms.
   Learned: puddles have to lie level, or everything in them swirls. Searching on wet sand between the puddles cost 0.4 ms more and nobody could see it.
@@ -62,6 +62,17 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   Costs up to 0.15 ms, for someone who looks down at them (`tracks` and `trail`, new in `cost.ts`). Too little for a smaller size.
   **Left out: snakes of snow over the ground.** Three versions, none clearly better than the straight streaks that were there. Lines along the edges of noise close into rings, like soap on water. Soft ribbons were paler than the old streaks.
   The old streaks with bends in them kink into zigzags, like marbled paper. The old ones run straight with the flakes, and that looks more like wind.
+
+### After the first walk: grain
+
+The island was grainy and hard on the eyes. None of the checks had shown it, because they look at time and at whole pictures, not at how single points jump from one picture to the next. Three things made it:
+
+- **Foam** (`lace()` in `sea.ts`): its bubbles were finer than the picture and its holes were cut out point by point. Bubbles now only show where the picture has points enough for them, and foam fades into wet ground.
+- **Thin water** left out points at random. The strip where that happens is now a tenth as wide.
+- **Mirrors** met masts and ropes by chance. The search now takes a step for every 20 points instead of 16 for any distance, and looks at distances without anything thinner than a step (blue in `last.found`, made in `contact.ts`).
+
+Costs up to 0.4 ms: evening 8.1, shore 8.4, receding 9.1, still 8.8, storm 8.8, wave 9.3 ms.
+Learned: smoothing over time hides grain only where little moves. In water that runs, or in front of a contrast like mast and sky, it stays. Always look at single points enlarged, and compare parts within the same wave, because every jump starts the water anew.
 
 ### All of it together
 

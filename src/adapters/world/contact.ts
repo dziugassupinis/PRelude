@@ -10,6 +10,8 @@ import { last } from './mirror.ts';
 
 const SPOTS = 7, { before, found, ready } = last;
 
+/** Points of the picture. What is less than twice as high or as wide is too thin for the mirrors. */
+const LOW = 16, THIN = 3;
 /** How much of the soft light reaches this point: 1 out in the open, less in a corner. */
 export const contact = Fn(() => {
   const was = before.mul(vec4(positionWorld, 1)).toConst(), at = was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5).toConst(), seen = found.sample(at).level(0).toConst();
@@ -20,7 +22,7 @@ export const contact = Fn(() => {
 
 /** `steady` is the finished picture. A small copy of it stays for the mirrors. */
 export function buildContact(picture, steady, camera: THREE.PerspectiveCamera) {
-  const target = new THREE.RenderTarget(4, 4, { count: 2, depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.textures[0].name = 'contact'; target.textures[0].format = THREE.RGFormat; target.textures[1].name = 'mirror';
+  const target = new THREE.RenderTarget(4, 4, { count: 2, depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.textures[0].name = 'contact'; target.textures[1].name = 'mirror';
   const depth = texture(picture.renderTarget.depthTexture), size = uniform(new THREE.Vector2(4, 4)), /** What turns a point of the picture back into a place: the width and height of the view, and how near and far it goes. */ back = uniform(new THREE.Vector4()), tall = uniform(1), turn = uniform(0), strength = uniform(1);
   const material = new THREE.NodeMaterial(); material.name = 'contact';
   const corners = Fn(() => {
@@ -39,7 +41,9 @@ export function buildContact(picture, steady, camera: THREE.PerspectiveCamera) {
       });
       open.assign(mix(max(shut.mul(strength.mul(2.1 / SPOTS)).oneMinus(), 0.12), float(1), smoothstep(140, 220, far)));
     });
-    return vec4(open, far, 0, 1);
+    // For the mirrors: the same distances without ropes, yards and whatever else is lower than one step of their search. Such things would only be hit by chance.
+    const past = (x, y) => place(home.add(ivec2(x, y))).z.negate(), solid = max(far, max(max(past(0, -LOW), past(0, LOW)), max(past(-THIN, 0), past(THIN, 0))));
+    return vec4(open, far, solid, 1);
   });
   material.fragmentNode = outputStruct(corners(), vec4(steady.sample(screenUV).level(0).rgb, 1));
   const sheet = new THREE.QuadMesh(material); found.value = target.textures[0]; last.colours.value = target.textures[1]; let count = 0;

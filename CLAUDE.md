@@ -47,6 +47,7 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
     the smoothing over time smears them. A shape that is bent in its shader has to set `positionPrevious` too, or its edges turn into steps,
     and a see-through one that moves needs `trace()`, or it leaves specks behind.
     What is worked out in few steps gets a new `grain()` or `scatter()` in every picture, or its pattern shows.
+    Grain is only smoothed away where little moves. In running water or before a strong contrast it stays and hurts the eyes, so look at single points, enlarged.
     Surfaces that stand close together ask `contact()` how dark their soft light is. Water and puddles ask `mirrorOver()` what stands on them.
     A cloud that moves in front of a surface has to be reported by that surface (`air.moves()` on the mountain), or it smears.
     Pictures that come later go through `pictureLater()` or `surfaceLater()`, and are fetched by `fetchLater()`.

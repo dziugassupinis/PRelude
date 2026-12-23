@@ -8,9 +8,9 @@ import * as THREE from 'three/webgpu';
 import { Break, Fn, If, Loop, abs, clamp, dot, float, fract, int, ivec2, length, max, min, mix, normalize, pow, screenCoordinate, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { GLOW } from './room.ts';
 
-/** Steps along the ray for a clear mirror and for a dull one, where nobody could see the difference. */
-const CLEAR = 16, DULL = 6, HALVINGS = 4, blank = (...rgba: number[]) => { const one = new THREE.DataTexture(new Uint8Array(rgba), 1, 1); one.needsUpdate = true; return one; };
-/** The picture before: how to get to a point of it, how far away things were in it (in green), its colours, its size, and whether there is one. There is one camera, so there is one of each. */
+/** The most steps along the ray for a clear mirror and for a dull one, and how many points of the small picture each step may skip. With wider steps masts and ropes are only hit by chance, and that is noise which nothing smooths away. */
+const CLEAR = 34, DULL = 18, STRIDE = 20, DULL_STRIDE = 34, HALVINGS = 4, blank = (...rgba: number[]) => { const one = new THREE.DataTexture(new Uint8Array(rgba), 1, 1); one.needsUpdate = true; return one; };
+/** The picture before: how to get to a point of it, how far away things were in it (in green, and in blue without thin things), its colours, its size, and whether there is one. There is one camera, so there is one of each. */
 export const last = { before: uniform(new THREE.Matrix4()), found: texture(blank(255, 0, 0, 255)), colours: texture(blank(0, 0, 0, 255)), size: uniform(new THREE.Vector2(1, 1)), ready: uniform(0), /** New in every picture, so what is worked out in few steps gets a new grain. */ turn: uniform(0) };
 export const light = { at: uniform(new THREE.Vector3()), power: uniform(0) };
 /** The great wave as a plain wall across the world, for rays that leave the picture: where it stands, and how high its top is. */
@@ -22,15 +22,15 @@ const noise = (seed) => fract(fract(screenCoordinate.xy.add(seed * 17.3).dot(vec
 
 /** Takes a place, the mirrored direction and how rough the mirror is, and gives a colour and how sure it is. */
 const search = Fn(([from, straight, rough]) => {
-  const out = vec4(0).toVar(), blur = rough.mul(rough).toConst(), start = noise(0).toConst(), dir = normalize(straight.add(vec3(start, fract(start.mul(7.13)), fract(start.mul(13.7))).sub(0.5).mul(blur).mul(1.6))).toVar(); dir.y.assign(max(dir.y, 0.004));
+  const out = vec4(0).toVar(), blur = rough.mul(rough).toConst(), start = noise(0).toConst(), dir = normalize(straight.add(vec3(start, fract(start.mul(7.13)), fract(start.mul(13.7))).sub(0.5).mul(blur).mul(0.7))).toVar(); dir.y.assign(max(dir.y, 0.004));
   const a = last.before.mul(vec4(from, 1)).toConst(), b = last.before.mul(vec4(dir, 0)).toConst(), flat = (p) => p.xy.div(p.w).mul(vec2(0.5, -0.5)).add(0.5);
   If(last.ready.greaterThan(0.01).and(a.w.greaterThan(0.1)), () => {
     // A ray that runs away from the eye ends at the horizon. One that comes back ends in front of the lens.
     const away = b.w.greaterThan(0.0005).toConst(), end = select(away, b, a.add(b.mul(a.w.sub(0.15).div(max(b.w.negate(), 0.0005))))).toConst(), uv0 = flat(a).toConst(), uv1 = flat(vec4(end.xyz, max(end.w, 0.0005))).toConst(), q0 = float(1).div(a.w).toConst(), q1 = select(away, float(0), float(1 / 0.15)).toConst();
     const way = uv1.sub(uv0).toConst(), room = select(way.greaterThan(0), uv0.oneMinus(), uv0.negate()).div(select(abs(way).lessThan(0.00001), vec2(0.00001), way)).toConst(), most = clamp(min(room.x, room.y), 0, 1).toConst();
     // Along a straight line in the picture, one divided by the distance changes evenly.
-    const deep = (s) => float(1).div(max(mix(q0, q1, s), 0.00002)), seen = (s) => last.found.load(ivec2(clamp(uv0.add(way.mul(s)), 0, 0.99999).mul(last.size))).g;
-    const low = float(0).toVar(), high = float(0).toVar(), met = float(0).toVar(), was = a.w.toVar(), count = select(rough.lessThan(0.25), int(CLEAR), int(DULL)).toConst(), each = float(1).div(float(count)).toConst();
+    const deep = (s) => float(1).div(max(mix(q0, q1, s), 0.00002)), seen = (s) => last.found.load(ivec2(clamp(uv0.add(way.mul(s)), 0, 0.99999).mul(last.size))).b;
+    const low = float(0).toVar(), high = float(0).toVar(), met = float(0).toVar(), was = a.w.toVar(), long = length(way.mul(most).mul(last.size)).toConst(), count = int(select(rough.lessThan(0.25), clamp(long.div(STRIDE), 8, CLEAR), clamp(long.div(DULL_STRIDE), 6, DULL))).toConst(), each = float(1).div(float(count)).toConst();
     Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }) => {
       const k = float(i).add(start).add(0.15).mul(each).toConst(), s = k.mul(k.mul(0.6).add(0.4)).mul(most).toConst(), w = deep(s).toConst(), d = seen(s).toConst(), behind = w.sub(d).toConst();
       If(behind.greaterThan(w.mul(0.004).add(0.02)).and(behind.lessThan(max(w.sub(was), 0).mul(1.3).add(w.mul(0.03)).add(0.3))).and(d.greaterThan(0.3)), () => { met.assign(1); high.assign(s); Break(); });

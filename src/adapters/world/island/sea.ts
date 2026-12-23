@@ -41,11 +41,11 @@ export function buildSea(air: Air, waves: Waves, shore: Shore, floorLook: Surfac
     const clear = under.add(through).mul(fresnel.oneMinus()).add(sky.mul(fresnel)).add(sun.mul(glitter)).toConst();
     return mix(clear, white, foam);
   });
-  /** Bubbly lace that tears apart as the foam gets less. */
+  /** Bubbly lace that tears apart as the foam gets less. `close` is 0 where bubbles would be finer than the picture, because then they flicker. */
   const lace = Fn(([xz, amount, close]) => {
-    const a = noise(vec3(xz.mul(0.24), u.clock.mul(0.022))).toConst(), b = noise(vec3(xz.mul(0.71).add(0.4), u.clock.mul(0.035))).toConst(), wide = a.g.mul(0.5).add(b.g.mul(0.32)).add(b.b.mul(0.18)).toConst(), bubbles = float(0.5).toVar(), web = float(0).toVar(); If(close.greaterThan(0.01), () => { const c = noise(vec3(xz.mul(1.9).add(0.7), u.clock.mul(0.05))).toConst(); bubbles.assign(mix(float(0.5), c.b.mul(0.6).add(c.g.mul(0.4)), close)); }); web.assign(wide.add(bubbles.sub(0.5).mul(0.42))); const thin = amount.oneMinus().mul(0.7).add(0.2).toConst();
+    const a = noise(vec3(xz.mul(0.24), u.clock.mul(0.022))).toConst(), b = noise(vec3(xz.mul(0.71).add(0.4), u.clock.mul(0.035))).toConst(), wide = a.g.mul(0.5).add(b.g.mul(0.32)).add(b.b.mul(0.18)).toConst(), bubbles = float(0.5).toVar(), web = float(0).toVar(); If(close.greaterThan(0.01), () => { const c = noise(vec3(xz.mul(1.9).add(0.7), u.clock.mul(0.05))).toConst(); bubbles.assign(mix(float(0.5), c.b.mul(0.6).add(c.g.mul(0.4)), close)); }); web.assign(wide.add(bubbles.sub(0.5).mul(0.3))); const thin = amount.oneMinus().mul(0.7).add(0.2).toConst();
     // Even thick foam has hollows and heaps in it.
-    return clamp(smoothstep(thin, thin.add(0.22), web.oneMinus().add(amount.mul(0.18))).mul(smoothstep(0, 0.12, amount)), 0, 1).mul(mix(float(0.68), float(1.05), smoothstep(0.62, 0.3, b.b.mul(0.55).add(a.b.mul(0.45)).add(bubbles.sub(0.5).mul(0.6)))));
+    return clamp(smoothstep(thin.sub(0.04), thin.add(0.3), web.oneMinus().add(amount.mul(0.18))).mul(smoothstep(0, 0.12, amount)), 0, 1).mul(mix(float(0.68), float(1.05), smoothstep(0.62, 0.3, b.b.mul(0.55).add(a.b.mul(0.45)).add(bubbles.sub(0.5).mul(0.6)))));
   });
 
   // --- the sheet: a ring of points around the player, dense near and kilometres wide ---
@@ -79,15 +79,15 @@ export function buildSea(air: Air, waves: Waves, shore: Shore, floorLook: Surfac
     const bank = mix(slope, leans.xy.mul(smoothstep(110, 40, far)).add(small), own).add(rings.xy.mul(0.2)).toConst(), n = normalize(vec3(bank.x.negate().add(ripple.x), 1, bank.y.negate().add(ripple.y))).toConst();
     // Foam on breaking crests, and in bands that roll towards the sand.
     const run = depth.mul(1.25).add(u.clock.mul(0.42)).add(noise(vec3(rest.mul(0.02), 0.2)).r.mul(2.2)).toConst(), band = pow(sin(run.mul(2.2)).mul(0.5).add(0.5), 5).mul(smoothstep(2.6, 0.5, depth)).mul(smoothstep(0.02, 0.3, depth)).toConst(), edge = smoothstep(0.22, 0.015, depth).toConst();
-    const torn = noise(vec3(rest.mul(vec2(0.052, 0.083)), 0.35)).toConst(), caps = clamp(pow(clamp(fold, 0, 1), 1.4).mul(smoothstep(0.78, 0.42, torn.g).mul(0.75).add(0.4)), 0, 0.95).toConst(), trails = noise(vec3(rest.mul(vec2(0.11, 0.028)), 0.6)).r.mul(u.storm).mul(0.34).mul(smoothstep(600, 60, far)).toConst(), amount = mix(clamp(max(max(band.mul(0.85), edge.mul(0.75)), max(caps, trails)), 0, 1), pow(live.z, 1.7).mul(0.96), own).toConst(), foam = clamp(lace(pattern, amount, smoothstep(26, 6, far)).mul(0.94), 0, 1).toConst();
+    const torn = noise(vec3(rest.mul(vec2(0.052, 0.083)), 0.35)).toConst(), caps = clamp(pow(clamp(fold, 0, 1), 1.4).mul(smoothstep(0.78, 0.42, torn.g).mul(0.75).add(0.4)), 0, 0.95).toConst(), trails = noise(vec3(rest.mul(vec2(0.11, 0.028)), 0.6)).r.mul(u.storm).mul(0.34).mul(smoothstep(600, 60, far)).toConst(), amount = mix(clamp(max(max(band.mul(0.85), edge.mul(0.75)), max(caps, trails)), 0, 1), pow(live.z, 1.7).mul(0.96), own).toConst(), foam = clamp(lace(pattern, amount, smoothstep(26, 6, far).mul(smoothstep(0.05, 0.012, max(length(dx), length(dy))))).mul(0.94), 0, 1).toConst();
     const colour = water(false)(positionWorld, n, mix(max(depth, 0), live.y, own), foam, mix(clamp(here.y.sub(u.sea).mul(0.34), 0, 1), smoothstep(0.15, 0.9, length(leans.xy)).mul(smoothstep(0.1, 0.6, live.y)).mul(0.24), own), rings.z.mul(0.5)).toConst();
-    // Foam stays on the sand for a moment when the water has already gone.
-    seen.assign(vec4(air.hazy(colour), mix(smoothstep(-0.01, 0.1, depth), max(smoothstep(0.002, 0.03, live.y), foam.mul(smoothstep(0.1, 0.4, live.z)).mul(0.85)), own)));
+    // Foam stays on the sand for a moment when the water has already gone. Its lace fades into wet ground here, because holes cut out point by point have jagged edges.
+    seen.assign(vec4(air.hazy(colour), mix(smoothstep(-0.01, 0.1, depth), max(smoothstep(0.002, 0.03, live.y), smoothstep(0.05, 0.3, live.z)), own)));
     });
-    Discard(seen.a.lessThan(grain(time).mul(0.98).add(0.01))); return vec4(seen.rgb, 1);
+    Discard(seen.a.lessThan(grain(time).mul(0.12).add(0.44))); return vec4(seen.rgb, 1);
   });
   // The water comes before the ground, so the ground under it doesn't have to be drawn. Where the sand shines through at its thin edge,
-  // only some of its points are drawn, others in every picture, and the steady camera mixes them.
+  // the edge is sharp, with just enough grain to soften it. Points left out at random over a wider strip look like sand in the eye.
   Object.assign(material, { transparent: false, depthWrite: true, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, colorNode: vec3(0), outputNode: shade() });
   const sheet = new THREE.Mesh(geometry, material); sheet.frustumCulled = false; sheet.renderOrder = -3; sheet.name = 'sea'; object.add(sheet);
 
@@ -129,7 +129,7 @@ export function buildSea(air: Air, waves: Waves, shore: Shore, floorLook: Surfac
       const strings = noise(vec3(x.mul(0.21).add(warp.x.mul(3)), metres.mul(0.021).add(u.clock.mul(0.11)), 0.21)).toConst(), curd = noise(vec3(x.mul(0.092), metres.mul(0.071).add(u.clock.mul(0.3)), 0.7)).toConst(), beads = noise(vec3(x.mul(0.43), metres.mul(0.19).add(u.clock.mul(0.8)), 0.4)).toConst();
       torn.assign(strings.g.mul(0.45).add(curd.g.mul(0.35)).add(beads.g.mul(0.2))); spill.assign(smoothstep(-0.12, 0.2, exp(metres.div(mix(float(2), float(20), thrown.mul(stage))).negate()).mul(0.62).sub(torn).add(0.24)).mul(smoothstep(0.2, 0.4, stage)).mul(/* Gone before the lip ends. */ smoothstep(1, 0.55, metres.div(stage.mul(65).sub(4).max(4)))));
       // Its edge is ragged: some strings are longer than others.
-      Discard(metres.lessThan(torn.sub(0.36).mul(26).mul(thrown).add(grain(time).sub(0.5).mul(1.6)).mul(smoothstep(0.42, 0.5, stage))));
+      Discard(metres.lessThan(torn.sub(0.36).mul(26).mul(thrown).add(grain(time).sub(0.5).mul(0.3)).mul(smoothstep(0.42, 0.5, stage))));
     }
     const foam = clamp(veins.mul(0.42).add(spill).add(root.mul(fine.g.add(0.25))), 0, 1).toConst();
     // Light comes through where the water is thin. Under the lip it is dark.
