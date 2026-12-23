@@ -14,13 +14,20 @@ const words = (page: Page) => page.evaluate(() => `${document.title} ${document.
 test('keeps the secret until the end, then shows the way to the pull request', async ({ page }) => {
   const errors = await open(page, `#${PR}`);
   await expect(page.locator('#title')).toBeVisible(); await expect(page.locator('#hint')).toContainText('Opens in full screen. Press Esc to leave it.'); await expect(page.locator('#keys')).toContainText('Open doors');
-  expect(await words(page)).not.toMatch(/octocat|hello-world|pull request|github|review/i);
+  expect(await words(page)).not.toMatch(/octocat|hello-world|pull request|github|review|approve|made by/i);
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => game.visit.stage)).toBe('walking');
   await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
   const go = page.getByRole('link', { name: 'Review it on GitHub' });
-  await expect(go).toBeVisible({ timeout: 8000 }); await expect(page.locator('#title')).toHaveText('please review my PR'); await expect(go).toHaveAttribute('href', PR); await expect(page.locator('#end h2')).toHaveText('hello-world #42');
+  await expect(go).toBeVisible({ timeout: 8000 }); await expect(page.locator('#title')).toHaveText('please approve my PR'); await expect(go).toHaveAttribute('href', PR); await expect(page.locator('#end h2')).toHaveText('hello-world #42');
+  await expect(page.getByRole('link', { name: 'dziugassupinis' })).toHaveAttribute('href', 'https://github.com/dziugassupinis');
+  const leave = page.getByRole('button', { name: 'Leave full screen' }); await expect(leave).toBeVisible(); await leave.click(); await expect(leave).toBeHidden(); expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test('asks for the approval even when the link carries no pull request', async ({ page }) => {
+  await open(page, ''); await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
+  await expect(page.locator('#title')).toHaveText('please approve my PR', { timeout: 8000 }); await expect(page.locator('#end')).toContainText('waiting for a pull request'); await expect(page.getByRole('link', { name: 'dziugassupinis' })).toBeVisible();
 });
 
 test('turns the name into the request without a jump', async ({ page }) => {
@@ -123,7 +130,7 @@ test('Esc stops the walk, and a click goes on', async ({ page }) => {
   await page.addInitScript(() => { let held: Element | null = null; const tell = () => document.dispatchEvent(new Event('pointerlockchange')); Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => held }); Element.prototype.requestPointerLock = () => { held = document.body; tell(); return Promise.resolve(); }; Document.prototype.exitPointerLock = () => { held = null; tell(); }; });
   await open(page, `#${PR}`); await page.keyboard.press('Space'); await page.waitForTimeout(1700);
   await page.evaluate(() => { document.exitPointerLock(); });
-  await expect(page.locator('#pause')).toBeVisible(); expect(await words(page)).not.toMatch(/octocat|pull request|review/i);
+  await expect(page.locator('#pause')).toBeVisible(); expect(await words(page)).not.toMatch(/octocat|pull request|review|approve|made by/i);
   const at = await page.evaluate(() => game.visit.body.z); await page.keyboard.down('KeyW'); await page.waitForTimeout(400); expect(await page.evaluate(() => game.visit.body.z)).toBe(at);
   await page.mouse.click(300, 300); await expect(page.locator('#pause')).toBeHidden(); await expect.poll(() => page.evaluate(() => game.visit.stage)).toBe('walking');
 });

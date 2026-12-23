@@ -14,7 +14,7 @@ body[data-ready] #spinner { opacity: 0; }
 #title span { display: inline-block; transform-origin: 0 0; }
 body[data-title='on'] #title { opacity: 1; }
 body[data-title='gone'] #title { opacity: 0; transition: opacity 1.6s ease; }
-body[data-title='pr'] #title { opacity: 1; transition: none; font-size: 21vw; top: 33%; } body[data-title='pr'] #title.sentence { font-size: 9.5vw; top: 36%; word-spacing: 0.06em; }
+body[data-title='pr'] #title { opacity: 1; transition: none; font-size: 9vw; top: 36%; word-spacing: 0.06em; }
 .ghost { position: absolute; white-space: nowrap; line-height: 0.8; font-weight: 760; font-stretch: 94%; letter-spacing: -0.055em; text-indent: -0.03em; }
 
 #hint, #keys { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.2s ease; }
@@ -35,8 +35,13 @@ body[data-reach][data-stage='walking'] #reach { opacity: 0.85; transform: none; 
 #pause { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 14px; justify-items: center; padding: 0 5vw; background: #050506b8; font-size: 21px; } #pause[hidden] { display: none; }
 #pause b { font-size: 54px; font-weight: 700; letter-spacing: -0.03em; } #pause .keys { margin: 14px 0 4px; }
 
-#end { position: absolute; left: 50%; top: 53%; width: min(620px, 88vw); transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 14px; pointer-events: auto; animation: rise 1.8s 2.6s both ease-out; color: #1a120b; } #end[hidden] { display: none; }
+#end { position: absolute; left: 50%; top: 53%; width: min(620px, 88vw); min-height: 43%; transform: translateX(-50%); display: grid; grid-template-rows: 1fr auto; gap: 24px; text-align: center; pointer-events: auto; animation: rise 1.8s 2.6s both ease-out; color: #1a120b; } #end[hidden] { display: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
+.request { display: grid; justify-items: center; align-content: start; gap: 14px; }
+/* It stands on the dark floor, so it is as white as the request above. */
+#end footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 28px; color: #fff; text-shadow: 0 1px 6px #00000073; } #end footer p { font-size: 17px; } #end footer a { color: inherit; font-weight: 640; text-underline-offset: 3px; } #end footer a:hover { text-decoration-thickness: 2px; } #end footer :focus-visible { outline-color: #fff; }
+/* Only where Esc really does something. */
+button.leave { display: none; align-items: center; gap: 5px; padding: 6px 8px; background: none; text-shadow: inherit; } button.leave:hover { background: #00000040; } :root:fullscreen button.leave { display: flex; }
 #end h2 { font-size: clamp(24px, 3vw, 38px); font-weight: 680; letter-spacing: -0.02em; overflow-wrap: anywhere; } #end p { font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
 #end .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
 button, a.button { font: 600 17px 'Archivo Variable', system-ui, sans-serif; padding: 14px 24px; border: 0; border-radius: 3px; cursor: pointer; text-decoration: none; background: #173f2c; color: #fff; transition: background 0.2s; }
@@ -44,5 +49,7 @@ button:hover, a.button:hover { background: #1f5a3e; } button.quiet { background:
 :focus-visible { outline: 3px solid #1a120b; outline-offset: 3px; }
 #end form { display: grid; gap: 12px; width: 100%; text-align: left; } #end label { display: grid; gap: 6px; font-size: 15px; font-weight: 560; }
 #end input, #end textarea { font: 400 17px 'Archivo Variable', system-ui, sans-serif; padding: 12px 14px; border: 1px solid #1a120b52; border-radius: 3px; background: #fffaf2; color: #1a120b; width: 100%; } #end [role='alert'] { min-height: 1.4em; font-size: 15px; }
-body[data-plain] { overflow: auto; } body[data-plain] #end { animation: none; color: #f3ece2; } body[data-plain] #title { top: 30%; } body[data-plain] button.quiet { background: #ffffff1c; color: #fff; } body[data-plain] #spinner { display: none; } body[data-plain] :focus-visible { outline-color: #ffc27a; }
+body[data-plain] { overflow: auto; } body[data-plain] #screen { position: absolute; } body[data-plain] #end { animation: none; color: #f3ece2; } body[data-plain] #title { top: 30%; } body[data-plain] button.quiet { background: #ffffff1c; color: #fff; } body[data-plain] #spinner { display: none; } body[data-plain] :focus-visible { outline-color: #ffc27a; }
+/* A low window has less room for the form. */
+@media (max-height: 760px) { body[data-title='pr'] #title { top: 22%; } #end { top: 36%; min-height: 60%; } }
 @media (prefers-reduced-motion: reduce) { #title, #view { transition-duration: 0.01s !important; } #end { animation-duration: 0.3s; animation-delay: 0.2s; } #spinner { animation-duration: 3s; } }

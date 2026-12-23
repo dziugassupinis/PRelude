@@ -10,7 +10,7 @@ the touch of the sky have not been played by a person yet.
 
 After the first walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a
 threshold any more. After the second walk the start screen explains every key, the full screen and the sound; the first door
-says how to open it; doors fly open for a runner; and at the end the name turns into "please review my PR". The first room
+says how to open it; doors fly open for a runner; and at the end the name turns into "please approve my PR". The first room
 now also shows how to walk and look around, and the beach says that Shift runs.
 
 ## Settled with the user (2026-12-23)
@@ -29,8 +29,9 @@ now also shows how to walk and look around, and the beach says that Shift runs.
   starts it in full screen, with "M: sound" beside it. Sound is off until switched on.
 - **No skipping,** not even on a second visit. Esc only pauses.
 - **Ending:** the last door leads back into the first room, now full of light. "PRelude" appears
-  again, "elude" fades and "PR" stays, with the PR's name, the author's line if there is one,
-  "Review it on GitHub" and "Send your own". Nothing happens after the review.
+  again and turns into "please approve my PR", with the PR's name, the author's line if there is one,
+  "Review it on GitHub" and "Send your own". On the floor below stand how to leave full screen and who
+  made this, with a link. Nothing happens after the review.
 - **The invitation** says only something like "Take a five-minute walk". No PR in the message,
   the preview or the readable part of the link.
 - **No hands or legs,** but footprints, breath in the cold and rain on the lens. No helmet on the

@@ -22,11 +22,16 @@ export function buildScreen(links: LinkWriter) {
   const lessons = Object.fromEntries(Object.entries(WORDS.lessons).map(([name, rules]) => { const list = make('ul', { className: 'keys' }, ...rules.map(([keys, what]) => rule(keys, what))); list.dataset.lesson = name; get('lesson').append(list); return [name, list]; }));
   pause.append(make('b', { textContent: WORDS.paused }), make('span', { textContent: WORDS.goOn }), full(), ...manual());
 
+  /** What stands at the end: the request, which can turn into the form, and below it the way out and who made this. */
+  const request = make('div', { className: 'request' }), out = make('button', { type: 'button', className: 'leave', onclick: () => { void document.exitFullscreen().catch(() => undefined); } }, cap(WORDS.exit.key), make('span', { textContent: WORDS.exit.what }));
+  const maker = make('p', {}, `${WORDS.made.by} `, make('a', { href: WORDS.made.where, target: '_blank', rel: 'noopener noreferrer', textContent: WORDS.made.who }));
+  function finish(invitation: Invitation | null, moving: boolean): void { ask(moving); showPr(invitation); end.replaceChildren(request, make('footer', {}, out, maker)); end.hidden = false; }
+
   /** The name turns into the request: "elude" fades, and "PR" moves to the end of the sentence that appears before it. */
-  function ask(sentence: boolean, moving: boolean): void {
+  function ask(moving: boolean): void {
     const title = get('title'), pr = get('pr'), elude = get('elude'), from = pr.getBoundingClientRect(), tail = elude.getBoundingClientRect(), size = getComputedStyle(title).fontSize;
-    const words = sentence ? WORDS.ask.map((word) => make('span', { textContent: word })) : [];
-    title.prepend(...words.flatMap((word) => [word, ' '])); title.classList.toggle('sentence', sentence); title.setAttribute('aria-label', [...(sentence ? WORDS.ask : []), 'PR'].join(' ')); dataset.title = 'pr'; elude.remove();
+    const words = WORDS.ask.map((word) => make('span', { textContent: word }));
+    title.prepend(...words.flatMap((word) => [word, ' '])); title.setAttribute('aria-label', [...WORDS.ask, 'PR'].join(' ')); dataset.title = 'pr'; elude.remove();
     if (!moving) return;
     const ghost = make('span', { className: 'ghost', textContent: elude.textContent }), to = pr.getBoundingClientRect(), slow = 'cubic-bezier(0.6, 0, 0.1, 1)';
     Object.assign(ghost.style, { left: `${tail.left}px`, top: `${tail.top}px`, fontSize: size }); ghost.setAttribute('aria-hidden', 'true'); get('screen').append(ghost);
@@ -36,9 +41,9 @@ export function buildScreen(links: LinkWriter) {
   }
   function showPr(invitation: Invitation | null): void {
     const share = make('button', { type: 'button', className: 'quiet', textContent: WORDS.share, onclick: () => showForm(invitation) });
-    if (!invitation) { end.replaceChildren(make('p', { textContent: WORDS.noPr }), make('div', { className: 'row' }, share)); share.className = ''; return; }
+    if (!invitation) { request.replaceChildren(make('p', { textContent: WORDS.noPr }), make('div', { className: 'row' }, share)); share.className = ''; return; }
     const go = make('a', { className: 'button', href: prUrl(invitation.ref), target: '_blank', rel: 'noopener noreferrer', textContent: WORDS.review });
-    end.replaceChildren(make('h2', { textContent: prName(invitation.ref) }), ...(invitation.why ? [make('p', { textContent: invitation.why })] : []), make('div', { className: 'row' }, go, share));
+    request.replaceChildren(make('h2', { textContent: prName(invitation.ref) }), ...(invitation.why ? [make('p', { textContent: invitation.why })] : []), make('div', { className: 'row' }, go, share));
   }
   function showForm(invitation: Invitation | null): void {
     const link = make('input', { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'https://github.com/…/pull/12' }), why = make('input', { type: 'text', autocomplete: 'off', maxLength: 120 }), said = make('p'), form = make('form');
@@ -51,7 +56,7 @@ export function buildScreen(links: LinkWriter) {
       const message = WORDS.message(links.write(own));
       void copyText(message).then((done) => { if (done) said.textContent = WORDS.form.copied; else { const text = make('textarea', { value: message, readOnly: true, rows: 4 }); said.replaceChildren(WORDS.form.failed, text); text.select(); } });
     };
-    end.replaceChildren(form); link.focus();
+    request.replaceChildren(form); link.focus();
   }
 
   return {
@@ -70,9 +75,9 @@ export function buildScreen(links: LinkWriter) {
     reach(what: keyof typeof WORDS.within | null, teach: boolean): void { if (what === null) { delete dataset.reach; return; } dataset.reach = teach ? 'teach' : ''; if (teach && shown !== what) { shown = what; get('open').replaceChildren(...within[what]!); } },
     /** A hint about something the player hasn't tried yet. */
     teach(lesson: string | null): void { for (const [name, list] of Object.entries(lessons)) list.classList.toggle('on', name === lesson); },
-    reveal(invitation: Invitation | null): void { ask(invitation !== null, !calm); showPr(invitation); end.hidden = false; },
+    reveal(invitation: Invitation | null): void { finish(invitation, !calm); },
     /** Without the walk there is still the way to the PR. */
-    plain(invitation: Invitation | null): void { dataset.plain = ''; ask(invitation !== null, false); showPr(invitation); end.append(make('p', { textContent: WORDS.without })); end.hidden = false; },
+    plain(invitation: Invitation | null): void { dataset.plain = ''; finish(invitation, false); request.append(make('p', { textContent: WORDS.without })); },
   };
 }
 export type Screen = ReturnType<typeof buildScreen>;

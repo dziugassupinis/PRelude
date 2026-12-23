@@ -8,7 +8,9 @@ export const WORDS = {
   /** Shown during the walk, in the moment it helps. */
   lessons: { move: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around']], run: [[['Shift'], 'Hold to run']], listen: [[['M'], 'Listen']] },
   /** What the name turns into, before the PR it ends with. */
-  ask: ['please', 'review', 'my'],
+  ask: ['please', 'approve', 'my'],
+  /** At the very end, below the request. */
+  exit: { key: 'Esc', what: 'Leave full screen' }, made: { by: 'PRelude, made by', who: 'dziugassupinis', where: 'https://github.com/dziugassupinis' },
   review: 'Review it on GitHub', share: 'Send your own', noPr: 'This one is waiting for a pull request.',
   form: { link: 'Link to your pull request', why: 'What changed, in one line (optional)', copy: 'Copy the invitation', copied: 'Copied. Now paste it into a chat.', wrong: 'That needs the full link to a pull request, ending in /pull/ and a number.', failed: 'The browser refused to copy. Here is the text:', back: 'Back' },
   /** What the author posts. It keeps the secret. */
