@@ -1,0 +1,30 @@
+/**
+ * Pictures of moments in the walk: node scripts/look.ts name[=code] ...
+ * `code` runs in the page first, with `game` at hand. Uses the server on PORT, or starts its own.
+ */
+import { mkdirSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+
+const MOMENTS: Record<string, string> = {
+  title: '', room: `game.begin(); game.screen.title('gone')`,
+  evening: `await game.jump('island', 3, -11, 0.05)`, coming: `await game.jump('island', 17, -30)`, receding: `await game.jump('island', 28, -46)`, wreck: `await game.jump('island', 40, -76, 0.6, 0.06)`, wave: `await game.jump('island', 58, -118, 0.02, 0.06)`,
+};
+const wanted = process.argv.slice(2), size = { width: Number(process.env.W ?? 1440), height: Number(process.env.H ?? 810) };
+const server = process.env.PORT ? null : await createServer({ server: { port: Number(process.env.OWN ?? 5240) }, logLevel: 'error' });
+await server?.listen();
+mkdirSync('shots', { recursive: true });
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-webgpu', '--use-angle=metal'] });
+const page = await browser.newPage({ viewport: size, deviceScaleFactor: Number(process.env.DPR ?? 1) }), said = new Set<string>();
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') said.add(`[${m.type()}] ${m.text().slice(0, 1400)}`); });
+page.on('pageerror', (e) => said.add(`[pageerror] ${e.message} ${e.stack?.slice(0, 700)}`));
+await page.goto(`${server?.resolvedUrls!.local[0] ?? `http://localhost:${process.env.PORT}/`}?fixed&${process.env.EXTRA ?? ''}#https://github.com/main-org/payments-api/pull/482`);
+await page.waitForSelector('body[data-ready], body[data-plain]', { timeout: 45_000 }).catch(() => said.add('never got ready'));
+for (const one of wanted) {
+  const cut = one.indexOf('='), name = cut < 0 ? one : one.slice(0, cut), code = cut < 0 ? MOMENTS[name] ?? '' : one.slice(cut + 1);
+  if (code) await page.evaluate(`(async () => { ${code} })()`).catch((error: unknown) => said.add(String(error).slice(0, 600)));
+  await page.waitForTimeout(Number(process.env.WAIT ?? 0.9) * 1000);
+  await page.screenshot({ path: `shots/${name}.png` });
+}
+console.log('fps', await page.evaluate(() => document.body.dataset.fps), wanted.map((one) => `shots/${one.split('=')[0]}.png`).join(' '), [...said].slice(0, 8).map((text) => `\n${text}`).join(''));
+await browser.close(); await server?.close();

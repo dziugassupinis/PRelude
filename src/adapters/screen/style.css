@@ -1,0 +1,39 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #050506; color: #fff; font-family: 'Archivo Variable', system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
+#view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#view { opacity: 0; transition: opacity 2.4s ease; } body[data-ready] #view { opacity: 1; }
+#screen { position: fixed; inset: 0; pointer-events: none; }
+body[data-stage='walking'] { cursor: none; }
+
+#spinner { position: fixed; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #ffffff22; border-top-color: #ffc27a; animation: spin 0.9s linear infinite; transition: opacity 0.6s; }
+body[data-ready] #spinner { opacity: 0; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* The name fills the whole picture. */
+#title { position: absolute; left: 0; right: 0; top: 50%; text-align: center; white-space: nowrap; font-size: 25.5vw; line-height: 0.8; font-weight: 760; font-stretch: 94%; letter-spacing: -0.055em; transform: translateY(-50%); opacity: 0; transition: opacity 0.12s; text-indent: -0.03em; }
+#title span { display: inline-block; transition: opacity 2.2s ease, transform 2.6s cubic-bezier(0.6, 0, 0.1, 1); }
+body[data-title='on'] #title { opacity: 1; }
+body[data-title='gone'] #title { opacity: 0; transition: opacity 1.6s ease; }
+body[data-title='pr'] #title { opacity: 1; transition: font-size 2.6s cubic-bezier(0.6, 0, 0.1, 1), top 2.6s cubic-bezier(0.6, 0, 0.1, 1); font-size: 21vw; top: 33%; }
+body[data-title='pr'] #elude { opacity: 0; } body[data-title='pr'] #pr { transform: translateX(var(--middle, 0)); }
+
+#hint, #keys { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.2s ease; letter-spacing: 0.02em; }
+#hint { bottom: 13vh; font-size: 19px; font-weight: 500; } #keys { bottom: calc(13vh - 34px); font-size: 14px; color: #ffffff9c; white-space: pre; }
+body[data-hint] #hint, body[data-hint] #keys { opacity: 1; }
+#reach { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #fff; opacity: 0; transform: scale(0.4); transition: opacity 0.35s, transform 0.35s; }
+body[data-reach][data-stage='walking'] #reach { opacity: 0.85; transform: none; }
+
+#pause { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; background: #050506a6; font-size: 19px; } #pause[hidden] { display: none; }
+#pause b { font-size: 54px; font-weight: 700; letter-spacing: -0.03em; } #pause small { font-size: 14px; color: #ffffff9c; }
+
+#end { position: absolute; left: 50%; top: 53%; width: min(620px, 88vw); transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 14px; pointer-events: auto; animation: rise 1.8s 2.6s both ease-out; color: #1a120b; } #end[hidden] { display: none; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
+#end h2 { font-size: clamp(24px, 3vw, 38px); font-weight: 680; letter-spacing: -0.02em; overflow-wrap: anywhere; } #end p { font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+#end .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+button, a.button { font: 600 17px 'Archivo Variable', system-ui, sans-serif; padding: 14px 24px; border: 0; border-radius: 3px; cursor: pointer; text-decoration: none; background: #7c1210; color: #fff; transition: background 0.2s; }
+button:hover, a.button:hover { background: #9a1a16; } button.quiet { background: #1a120b1c; color: #1a120b; } button.quiet:hover { background: #1a120b30; }
+:focus-visible { outline: 3px solid #1a120b; outline-offset: 3px; }
+#end form { display: grid; gap: 12px; width: 100%; text-align: left; } #end label { display: grid; gap: 6px; font-size: 15px; font-weight: 560; }
+#end input, #end textarea { font: 400 17px 'Archivo Variable', system-ui, sans-serif; padding: 12px 14px; border: 1px solid #1a120b52; border-radius: 3px; background: #fffaf2; color: #1a120b; width: 100%; } #end [role='alert'] { min-height: 1.4em; font-size: 15px; }
+body[data-plain] { overflow: auto; } body[data-plain] #end { animation: none; color: #f3ece2; } body[data-plain] #title { opacity: 1; font-size: 21vw; top: 30%; } body[data-plain] #elude { display: none; } body[data-plain] button.quiet { background: #ffffff1c; color: #fff; } body[data-plain] #spinner { display: none; } body[data-plain] :focus-visible { outline-color: #ffc27a; }
+@media (prefers-reduced-motion: reduce) { #title, #title span, #view { transition-duration: 0.01s !important; } #end { animation-duration: 0.3s; animation-delay: 0.2s; } #spinner { animation-duration: 3s; } }

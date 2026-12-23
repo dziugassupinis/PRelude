@@ -27,11 +27,11 @@ export function groundAt(x: number, z: number): number {
 }
 
 /** Free to roam, but not to get lost: the way is wide at the beach and narrower at the door. */
-export function islandBounds(pastDoor: () => boolean): Bounds {
-  const { door } = ISLAND, gap = TUNING.door.width / 2 - TUNING.walk.radius * 0.55;
+export function islandBounds(pastDoor: () => boolean, door: { readonly x: number; readonly z: number } = ISLAND.door): Bounds {
+  const gap = TUNING.door.width / 2 - TUNING.walk.radius * 0.55;
   return (x, z) => {
     if (pastDoor() && Math.abs(x - door.x) < gap + 0.1 && z < door.z + 0.6) return [Math.max(door.x - gap, Math.min(door.x + gap, x)), Math.max(door.z - 1.2, z)];
-    const wide = mix(17, 9, smooth(-90, door.z, z)), middle = pathX(z), atZ = Math.max(door.z + 0.42, Math.min(5, z));
+    const wide = mix(17, 9, smooth(-90, ISLAND.door.z, z)), middle = pathX(z), atZ = Math.max(door.z + 0.42, Math.min(5, z));
     return [Math.max(middle - wide, Math.min(middle + wide, x)), atZ];
   };
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>PRelude</title>
+    <meta name="description" content="Take a five-minute walk." />
+    <meta name="theme-color" content="#050506" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PRelude" />
+    <meta property="og:description" content="Take a five-minute walk." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <div id="view"></div>
+    <main id="screen">
+      <h1 id="title" aria-label="PRelude"><span id="pr">PR</span><span id="elude">elude</span></h1>
+      <p id="hint"></p>
+      <p id="keys"></p>
+      <p id="reach" aria-hidden="true"></p>
+      <section id="pause" hidden></section>
+      <section id="end" hidden></section>
+    </main>
+    <div id="spinner" role="status" aria-label="Loading"></div>
+    <noscript>This walk needs JavaScript. Please switch it on.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
