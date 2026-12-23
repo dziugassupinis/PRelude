@@ -62,7 +62,7 @@ export function buildSquids(air: MoonAir) {
       return vec4(light.mul(mix(float(1), extra.x.oneMinus().mul(0.75).add(0.25), fin)).mul(u.power), thick.mul(u.power.clamp(0, 1)));
     })();
     const mesh = new THREE.Mesh(geometry, material); mesh.scale.setScalar(size); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.name = 'squid'; trace(mesh); object.add(mesh);
-    return { mesh, u, late, tint, curve: new THREE.CatmullRomCurve3(path.map((one) => new THREE.Vector3(...one)), false, 'centripetal') };
+    return { mesh, u, late, size, tint, curve: new THREE.CatmullRomCurve3(path.map((one) => new THREE.Vector3(...one)), false, 'centripetal') };
   });
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), look = new THREE.Matrix4(), turn = new THREE.Quaternion();
   return {

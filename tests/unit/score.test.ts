@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrange, BAR, BARS, nextBar, partAt, type Part } from '../../src/core/score.ts';
 
-const still = { phase: 'outside', since: 20, story: 5, time: 20, opening: false }, PARTS: Part[] = ['first', 'bright', 'dark', 'waiting'];
+const still = { phase: 'outside', since: 20, story: 5, time: 20, opening: false }, PARTS: Part[] = ['first', 'bright', 'dark', 'wave', 'glass', 'organ'];
 
 describe('the score', () => {
   it('has only chords that climb, on keys the recorded instruments have', () => {
@@ -15,8 +15,13 @@ describe('the score', () => {
     expect(partAt('end', still)).toBeNull();
   });
 
-  it('grows darker with the storm, and waits under the wave', () => {
-    expect([5, 25, 50].map((story) => partAt('island', { ...still, story }))).toEqual(['bright', 'dark', 'waiting']);
+  it('grows darker with the storm, and restless under the wave', () => {
+    expect([5, 25, 50].map((story) => partAt('island', { ...still, story }))).toEqual(['bright', 'dark', 'wave']);
+  });
+
+  it('leaves the avalanche and the white after it without music', () => {
+    expect([8, 20, 26, 32, 45].map((story) => partAt('mountain', { ...still, story }))).toEqual(['glass', null, null, null, 'glass']);
+    expect(partAt('moon', still)).toBe('organ');
   });
 
   it('walks on through a part, starts it again at the end, and jumps to a new one', () => {

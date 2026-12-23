@@ -28,10 +28,27 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
     const source = context.createBufferSource(); source.buffer = clicks; tone.type = 'bandpass'; tone.frequency.value = around(880); tone.Q.value = 5; body.type = 'peaking'; body.frequency.value = around(1900); body.Q.value = 4; body.gain.value = 9; gain.gain.value = loud; source.connect(tone).connect(body).connect(gain); out(gain, 0.15, 0.35); source.start(at);
   }
 
+  /** A small clear tone, like a glass touched with a spoon. */
+  function ring(at: number, pitch: number, loud: number, long: number, side: number): void { for (const [high, much, short] of [[1, 1, 1], [2.76, 0.28, 0.3], [5.4, 0.1, 0.12]] as const) { if (pitch * high > context.sampleRate / 2.2) continue; const tone = context.createOscillator(), gain = fade(at, loud * much, long * short, 0.005); tone.frequency.value = pitch * high; tone.connect(gain); out(gain, side, 0.9); tone.start(at); tone.stop(at + long * short + 0.1); } }
+  /** The voice of something as large as a whale: a slow slide up and down through a throat of many metres. */
+  function call(at: number, far: number, side: number, size: number): void {
+    const near = Math.max(0.12, 1 - far / 240), long = around(3.4, 0.2) * size ** 0.5, low = around(74, 0.1) / size ** 0.6, throat = context.createBiquadFilter(), gain = context.createGain(), dull = context.createBiquadFilter();
+    gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(0.5 * near, at + long * 0.3); gain.gain.setValueAtTime(0.5 * near, at + long * 0.55); gain.gain.linearRampToValueAtTime(0, at + long);
+    throat.type = 'bandpass'; throat.Q.value = 2.2; throat.frequency.setValueAtTime(low * 2.2, at); throat.frequency.linearRampToValueAtTime(low * 6.5, at + long * 0.45); throat.frequency.linearRampToValueAtTime(low * 2.6, at + long); dull.type = 'lowpass'; dull.frequency.value = 300 + 1500 * near;
+    for (const [high, loud] of [[1, 1], [1.006, 0.8], [2.01, 0.35]] as const) { const tone = context.createOscillator(), much = context.createGain(), shiver = context.createOscillator(), depth = context.createGain(); tone.type = 'sawtooth'; tone.frequency.setValueAtTime(low * high, at); tone.frequency.linearRampToValueAtTime(low * high * 1.9, at + long * 0.42); tone.frequency.linearRampToValueAtTime(low * high * 1.12, at + long); shiver.frequency.value = around(5.1, 0.2); depth.gain.value = low * 0.03; shiver.connect(depth).connect(tone.frequency); much.gain.value = loud * 0.6; tone.connect(much).connect(throat); for (const one of [tone, shiver]) { one.start(at); one.stop(at + long + 0.1); } }
+    throat.connect(dull).connect(gain); out(gain, side, 1.1); if (far < 60) puff(at, { loud: 0.4 * near, long: 2.6, rise: 1.8, tone: 90, to: 60, sharp: 0.6, deep: true, side, echoes: 0.5 });
+  }
+
   return {
     step(ground: string): void {
       const at = context.currentTime + 0.01, side = (foot = -foot) * 0.09, soft = around(1, 0.2);
       if (ground === 'wood') { thump(at, around(118), 62, 0.2 * soft, 0.09, side, 0.3); puff(at, { loud: 0.075 * soft, long: 0.05, tone: around(620), sharp: 1.2, side, echoes: 0.35 }); puff(at + around(0.13), { loud: 0.03 * soft, long: 0.05, tone: around(1250), side, echoes: 0.3 }); if (chance() < 0.34) creak(at + 0.05, around(0.28, 0.4), 0.09, around(55, 0.4), around(85, 0.4)); return; }
+      if (ground === 'snow') {
+        // Dry snow doesn't rustle, it creaks: hundreds of grains that break one after another.
+        thump(at, around(96), 52, 0.1 * soft, 0.1, side, 0.02); puff(at, { loud: 0.075 * soft, long: 0.2, rise: 0.05, tone: around(900), sharp: 0.5, side, echoes: 0.02 });
+        for (let i = 0; i < 26; i++) puff(at + 0.01 + i * 0.0085 * around(1, 0.5), { loud: (0.03 + chance() * 0.075) * soft * Math.sin((i + 2) / 29 * Math.PI), long: 0.008 + chance() * 0.012, tone: around(2100 + i * 42, 0.3), sharp: 2.6, side, echoes: 0.02 }); return;
+      }
+      if (ground === 'dust') { thump(at, around(66), 36, 0.2 * soft, 0.2, side, 0.12); puff(at, { loud: 0.09 * soft, long: 0.3, rise: 0.05, tone: around(260), kind: 'lowpass', sharp: 0.4, side, echoes: 0.12 }); return; }
       const wet = ground === 'wet sand';
       puff(at, { loud: (wet ? 0.1 : 0.085) * soft, long: 0.12, rise: 0.018, tone: around(wet ? 620 : 1500), sharp: 0.6, side, echoes: 0.03 }); puff(at + around(0.15), { loud: (wet ? 0.07 : 0.065) * soft, long: 0.16, rise: 0.04, tone: around(wet ? 1050 : 2600), sharp: 0.7, side, echoes: 0.03 });
       if (wet) puff(at + around(0.21), { loud: 0.055 * soft, long: 0.07, rise: 0.01, tone: around(520), to: around(1500), sharp: 5, side, echoes: 0.03 }); else thump(at, around(86), 50, 0.07 * soft, 0.08, side, 0);
@@ -58,7 +75,30 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
         puff(at, { loud: 0.75 * heavy, long: 0.34, tone: 900, to: 140, kind: 'lowpass', deep: true, side, echoes: 0.5 }); puff(at + 0.02, { loud: 0.2 * heavy, long: 1.5, rise: 0.06, tone: 2600, to: 700, sharp: 0.4, side, echoes: 0.3 });
         for (let i = 0; i < 14; i++) puff(at + 0.05 + chance() ** 2 * 1.1, { loud: 0.02 + chance() * 0.07, long: 0.02 + chance() * 0.04, tone: 700 + chance() * 2600, sharp: 3, side: side + chance() - 0.5, echoes: 0.4 }); return;
       }
-      if (what.kind !== 'thunder') return;
+      if (what.kind === 'freeze') {
+        // Ice runs over the walls: ticks that get denser, a few that ring, and wood that shrinks.
+        for (let i = 0; i < 90; i++) { const later = chance() ** 0.6 * 3; puff(at + later, { loud: 0.012 + chance() ** 3 * 0.11, long: 0.006 + chance() * 0.02, tone: 2600 + chance() * 5600, sharp: 5, side: chance() * 1.8 - 0.9, echoes: 0.5 }); }
+        for (let i = 0; i < 9; i++) ring(at + 0.3 + chance() * 2.6, 1500 + chance() * 3300, 0.022 + chance() * 0.02, 0.5, chance() * 1.6 - 0.8);
+        for (const [later, loud] of [[0.5, 0.2], [1.15, 0.26], [1.3, 0.2]] as const) creak(at + later, 0.7, loud, 34, 112); thump(at + 1.2, 52, 30, 0.42, 0.7, -0.4, 0.5); return;
+      }
+      if (what.kind === 'rip') {
+        // Nails, plaster and wood let go at once, and the wind carries it off.
+        const { side, heavy } = what; creak(at, 0.34, 0.42 * heavy, 60, 210); thump(at + 0.05, 92, 30, 0.75 * heavy, 0.5, side * 0.4, 0.4);
+        puff(at, { loud: 0.5 * heavy, long: 0.5, rise: 0.04, tone: 380, to: 2400, sharp: 0.5, side: side * 0.7, echoes: 0.3 }); puff(at + 0.2, { loud: 0.4 * heavy, long: 1.3, rise: 0.2, tone: 1500, to: 240, sharp: 0.6, side, echoes: 0.3 });
+        for (let i = 0; i < 18; i++) puff(at + chance() * 0.55, { loud: 0.05 + chance() * 0.13, long: 0.012 + chance() * 0.03, tone: 700 + chance() * 3600, sharp: 3, side: side + chance() - 0.5, echoes: 0.35 }); return;
+      }
+      if (what.kind === 'crack') {
+        // The slope breaks far above. A sharp line first, then a deep fall, and the echo from the other side.
+        const { side } = what; for (const [later, loud, from] of [[0, 0.5, side], [0.05, 0.34, side * 0.6], [0.62, 0.12, -side], [1.05, 0.06, side]] as const) puff(at + later, { loud, long: 0.11, tone: around(1700), sharp: 0.5, side: from, echoes: 0.7 });
+        thump(at, 64, 21, 0.9, 1.9, side * 0.3, 0.5); play('thunder3', at + 0.12, 0.5, { rate: 0.55, tone: 760, side: side * 0.6, echoes: 0.4, far: true }); return;
+      }
+      if (what.kind === 'adrift') {
+        // Here nothing breaks. The weight goes out of the house, and the sound with it.
+        thump(at, 41, 64, 0.4, 2.8, 0, 0.7); puff(at, { loud: 0.2, long: 2.6, rise: 1.4, tone: 900, to: 90, sharp: 0.5, echoes: 0.6 }); for (const [later, side] of [[0.5, 0], [1.1, 0.2], [1.5, -0.7], [1.9, 0.7]] as const) { thump(at + later, 58, 40, 0.24, 0.5, side, 0.8); puff(at + later, { loud: 0.08, long: 0.2, tone: 420, kind: 'lowpass', deep: true, side, echoes: 0.8 }); }
+        for (let i = 0; i < 16; i++) puff(at + 0.4 + chance() * 3, { loud: 0.01 + chance() * 0.03, long: 0.02 + chance() * 0.05, tone: 500 + chance() * 900, sharp: 3, side: chance() * 1.6 - 0.8, echoes: 0.8 }); return;
+      }
+      if (what.kind === 'chime') { const midi = [67, 74, 79, 83, 86, 79, 74, 81][what.which % 8]!; ring(at + chance() * 0.1, 440 * 2 ** ((midi - 69) / 12), 0.05, 2.2, what.side); return; }
+      if (what.kind === 'call') { call(at, what.far, what.side, what.size); return; }
       // Thunder arrives after the light, and the far one has lost its sharp part on the way.
       const { far, side, size } = what, near = Math.max(0, 1 - far / 700), later = at + Math.min(2.4, far / 340), name = far < 160 ? 'thunder3' : `thunder${[6, 1, 5, 2, 4, 3][strikes++ % 6]!}`;
       play(name, later, (0.34 + 0.6 * near) * size, { rate: around(far < 160 ? 1 : 0.9, 0.05), tone: 900 + 15_000 * near ** 1.4, side: side * 0.6, echoes: 0, far: true });

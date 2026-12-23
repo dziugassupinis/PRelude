@@ -24,8 +24,8 @@ export function buildDesk(context: BaseAudioContext) {
     master, samples, events,
     async load(): Promise<void> { await Promise.all([samples.loadNotes(), samples.loadAll(NATURE).then(() => { nature.begin(); })]); },
     update(dt: number, journey: Journey, body: Body): void {
-      const out = journey.chapter.id === 'island' && journey.phase !== 'inside' && journey.since > 1.6, now = context.currentTime;
-      toSmall.gain.setTargetAtTime(out ? 0 : 0.5, now, 0.25); toLarge.gain.setTargetAtTime(out ? 0.5 : 0, now, 0.25);
+      const { chapter: { id } } = journey, out = id !== 'room' && id !== 'end' && journey.phase !== 'inside' && journey.since > 1.6, now = context.currentTime;
+      toSmall.gain.setTargetAtTime(out ? 0 : 0.5, now, 0.25); /* On the moon everything lasts, as if the sky were a hall. */ toLarge.gain.setTargetAtTime(out ? (id === 'moon' ? 1 : 0.5) : 0, now, 0.25);
       nature.update(dt, journey, body); music.update(dt, journey);
     },
     react(event: JourneyEvent): void { if (event.type === 'knocked') events.handle(); if (event.type === 'opening') events.swing(event.fast); },

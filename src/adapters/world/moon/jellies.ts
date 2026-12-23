@@ -31,7 +31,7 @@ export function buildJellies(air: MoonAir) {
   const rows = COUNT / 2, all = Array.from({ length: COUNT }, (_, i) => {
     const [cx, cz, wide] = CRATERS[i % 5 < 3 ? 0 : i % 5 === 3 ? 1 : 3]!, a = chance() * Math.PI * 2, r = Math.sqrt(chance()) * wide * 0.72, side = i % 2 ? 1 : -1, row = Math.floor(i / 2), z = blend(-86, MOON.door.z + 2.4, row / (rows - 1)), near = row / (rows - 1);
     const lane = new THREE.Vector3(pathX(z) + side * (blend(3.5, 2.15, near) + (row % 3) * 0.35), 0, z); lane.y = groundAt(lane.x, z) + 1.9 + (row % 2) * 0.75 + near * 0.5;
-    return { home: new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r), high: 5 + chance() ** 1.6 * 24, lane, size: 0.42 + chance() ** 2 * 1.25, small: 0.36 + chance() * 0.16, wakes: chance(), turns: chance() * Math.PI * 2, joins: (1 - near) * 0.42 + chance() * 0.16, rate: 0.75 + chance() * 0.4, beat: chance() * Math.PI * 2, tint: TINTS[Math.floor(chance() ** 1.3 * TINTS.length)]!, now: new THREE.Vector3(), speed: new THREE.Vector3(), glow: 0 };
+    return { home: new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r), high: 5 + chance() ** 1.6 * 24, lane, size: 0.42 + chance() ** 2 * 1.25, small: 0.36 + chance() * 0.16, wakes: chance(), turns: chance() * Math.PI * 2, joins: (1 - near) * 0.42 + chance() * 0.16, rate: 0.75 + chance() * 0.4, beat: chance() * Math.PI * 2, tint: TINTS[Math.floor(chance() ** 1.3 * TINTS.length)]!, now: new THREE.Vector3(), speed: new THREE.Vector3(), glow: 0, /** 1 at its place beside the way. */ lined: 0 };
   });
 
   const geometry = body(), limb = attribute('limb', 'vec4'), p = attribute('position', 'vec3'), l = limb.x, part = limb.y, is = (n: number) => abs(part.sub(n)).lessThan(0.5);
@@ -75,7 +75,7 @@ export function buildJellies(air: MoonAir) {
         was[i]!.copy(at[i]!); wasUp[i]!.copy(up[i]!);
         one.beat += dt * one.rate * 2 * (1 + Math.sin(lined * Math.PI) * 0.7); free.y -= Math.cos(one.beat) * 0.13 * one.size;
         if (fresh) one.speed.set(0, 0, 0); else if (dt > 0) one.speed.lerp(lean.subVectors(free, one.now).divideScalar(dt), Math.min(1, dt * 1.5));
-        one.now.copy(free); lean.copy(one.speed).multiplyScalar(0.3); lean.y = Math.max(0, lean.y * 0.4) + 1; lean.normalize();
+        one.now.copy(free); one.lined = lined; lean.copy(one.speed).multiplyScalar(0.3); lean.y = Math.max(0, lean.y * 0.4) + 1; lean.normalize();
         at[i]!.set(free.x, free.y, free.z, blend(one.size, one.small, lined)); up[i]!.set(lean.x, lean.y, lean.z, one.beat); one.glow = awake * blend(0.85, 1.25, lined); tint[i]!.set(...one.tint, one.glow);
         if (fresh) { was[i]!.copy(at[i]!); wasUp[i]!.copy(up[i]!); }
       }

@@ -41,7 +41,7 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
   outside.add(sky.object, dust.object, squids.object, jellies.object, door.object); object.add(room.object, outside);
 
   const { slabs } = room, adrift = { roof: slabs.roof, far: slabs.far, left: slabs.left, right: slabs.right, back: slabs.backShut }, homes = new Map(Object.entries(adrift).map(([name, one]) => [name, one.position.clone()]));
-  const pivot = new THREE.Vector3(), turned = new THREE.Quaternion(), angles = new THREE.Euler(), light = new THREE.Vector3(0, 1.5, -4.1), told = new Set<string>();
+  const pivot = new THREE.Vector3(), turned = new THREE.Quaternion(), angles = new THREE.Euler(), eyes = new THREE.Vector3(), light = new THREE.Vector3(0, 1.5, -4.1), told = new Set<string>();
   const surfaceAt = (x: number, z: number): number => (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1 ? 0 : groundAt(x, z));
   let idle = 0, last = -1, shake = 0;
   /** A slab lets go with a soft jolt, and nothing ever stops it. */
@@ -74,7 +74,13 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
       (u.from.value as THREE.Vector3).copy(sky.u.saturn.value as THREE.Vector3); (u.glow.value as THREE.Color).setRGB(0.15, 0.112, 0.07).multiplyScalar(golden); (u.high.value as THREE.Color).setRGB(0.009, 0.011, 0.017); (u.side.value as THREE.Color).setRGB(0.011 + 0.013 * golden, 0.012 + 0.009 * golden, 0.017 + 0.004 * golden); (u.low.value as THREE.Color).setRGB(0.03, 0.028, 0.026);
 
       room.u.open.value = open;
-      if (opened) { if (!told.has('tremble')) { told.add('tremble'); tell({ kind: 'tremble' }); } for (const name of Object.keys(adrift) as (keyof typeof adrift)[]) if (drift(name, since) && !told.has(name)) { told.add(name); shake = 0.22; } }
+      if (opened) { if (!told.has('tremble')) { told.add('tremble'); tell({ kind: 'adrift' }); } for (const name of Object.keys(adrift) as (keyof typeof adrift)[]) if (drift(name, since) && !told.has(name)) { told.add(name); shake = 0.22; } }
+      // Each squid calls from far away, above the player, and once more when it leaves. A jellyfish rings when it finds its place.
+      const sideOf = (at: THREE.Vector3) => { const dx = at.x - body.x, dz = at.z - body.z; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / (Math.hypot(dx, dz) + 0.01); };
+      if (!jumped && phase === 'outside') {
+        for (const [i, one] of squids.all.entries()) for (const when of [0.06, 0.4, 0.74]) { const name = `call ${i} ${when}`; if (now.squids > one.late + when * 0.8 && !told.has(name)) { told.add(name); tell({ kind: 'call', far: one.mesh.position.distanceTo(eyes.set(body.x, eye, body.z)), side: sideOf(one.mesh.position) * 0.7, size: one.size / 1.5 }); } }
+        for (const [i, one] of jellies.all.entries()) if (one.lined > 0.97 && !told.has(`chime ${i}`)) { told.add(`chime ${i}`); if (i % 2 === 0) tell({ kind: 'chime', side: sideOf(one.now) * 0.8, which: i / 2 }); }
+      }
       shake *= Math.exp(-dt * 2.6); dust.float(opened ? since : 0);
 
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside');
