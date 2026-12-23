@@ -19,8 +19,11 @@ import { buildHeavens } from './heavens.ts';
 import { buildSnow, buildVault } from './snow.ts';
 
 const { length, height, half } = TUNING.room;
-/** The wind comes from the left. It takes the roof first, then one wall after the other. Seconds, the edge that holds longest, and the way it bends. */
-const TORN = { roof: { at: 1.5, pivot: [half, height, -length / 2], axis: [0, 0, -1], side: 0.2 }, right: { at: 2.3, pivot: [half, 0, 0], axis: [0, 0, -1], side: 0.9 }, far: { at: 2.75, pivot: [half, 0, -length], axis: [-0.5, 1, 0], side: 0.4 }, left: { at: 3.15, pivot: [-half, 0, 0], axis: [0.25, 0, -1], side: -0.7 }, back: { at: 3.5, pivot: [half, 0, 0], axis: [0.6, -1, 0], side: 0.3 } } as const;
+/**
+ * The wind comes from the left. It takes the roof first, then one wall after the other. Seconds, the edge that holds longest, the way it bends, and how far it drifts to the back.
+ * Nothing may pass through the player: the walls ahead and behind swing outwards, and the left one flips up around its top edge and flies off over everyone's head.
+ */
+const TORN = { roof: { at: 1.5, pivot: [half, height, -length / 2], axis: [0, 0, -1], drift: 2.2, side: 0.2 }, right: { at: 2.3, pivot: [half, 0, 0], axis: [0, 0, -1], drift: 2.2, side: 0.9 }, far: { at: 2.75, pivot: [half, 0, -length], axis: [-0.5, -1, 0], drift: -2.2, side: 0.4 }, left: { at: 3.15, pivot: [-half, height, 0], axis: [0.1, 0, -1], drift: 2.2, side: -0.7 }, back: { at: 3.5, pivot: [half, 0, 0], axis: [0.6, 1, 0], drift: 2.2, side: 0.3 } } as const;
 /** Nobody may leave before the last wall is gone. */
 const FREE = 4.1;
 
@@ -51,7 +54,7 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
     const slab = torn[name], how = TORN[name], t = since - how.at, home = homes.get(name)!; slab.visible = t < 2.6; if (!slab.visible) return true;
     const rattle = calm ? 0 : Math.sin(since * 71 + how.at * 9) * 0.004 * smooth(how.at - 1.1, how.at, since), flown = Math.max(0, t - 0.32), angle = rattle + (t > 0 ? 3.4 * Math.min(t, 0.5) ** 2 + 2.4 * Math.max(0, t - 0.5) : 0);
     pivot.fromArray(how.pivot); bent.setFromAxisAngle(axis.fromArray(how.axis).normalize(), angle).multiply(tumble.setFromAxisAngle(wild, flown * flown * 1.1));
-    slab.quaternion.copy(bent); slab.position.copy(home).sub(pivot).applyQuaternion(bent).add(pivot); slab.position.x += flown ** 1.8 * 12; slab.position.y += flown ** 1.5 * (name === 'roof' ? 3.6 : 4.8); slab.position.z += flown ** 1.8 * 2.2;
+    slab.quaternion.copy(bent); slab.position.copy(home).sub(pivot).applyQuaternion(bent).add(pivot); slab.position.x += flown ** 1.8 * 12; slab.position.y += flown ** 1.5 * (name === 'roof' ? 3.6 : 4.8); slab.position.z += flown ** 1.8 * how.drift;
     return t > 0;
   }
 

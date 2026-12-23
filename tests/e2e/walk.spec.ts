@@ -144,3 +144,25 @@ test('leads to the pull request without WebGPU @every-browser', async ({ page })
   await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }); });
   await page.goto(`./#${PR}`); await expect(page.getByRole('link', { name: 'Review it on GitHub' })).toHaveAttribute('href', PR); await expect(page.locator('#spinner')).toBeHidden();
 });
+
+test('no wall flies through the player when the wind takes the room', async ({ page }) => {
+  await open(page, '');
+  const closest = await page.evaluate(async () => {
+    interface Point { set(x: number, y: number, z: number): Point; applyMatrix4(by: Matrix): Point }
+    interface Matrix { clone(): Matrix; invert(): Matrix; multiply(by: Matrix): Matrix }
+    interface Part { visible: boolean; isMesh?: boolean; matrixWorld: Matrix; geometry: { computeBoundingBox(): void; boundingBox: { min: { clone(): Point }; distanceToPoint(point: Point): number } }; traverse(each: (one: Part) => void): void; updateMatrixWorld(force: boolean): void; parent: Part }
+    const { journey } = game.visit as unknown as { journey: { phase: string; since: number; time: number } }, step = (game as unknown as { advance(dt: number): void }).advance;
+    game.begin(); game.hold(true); await game.jump('mountain', 0, -2.6); Object.assign(journey, { phase: 'unfolding', since: 0, time: 9 });
+    const place = [...game.world.places.values()].find(({ id }) => id === 'mountain') as unknown as { object: Part; room: { object: Part; slabs: Record<string, Part> } }, near: Record<string, number> = {};
+    for (let i = 0; i < 190; i++) {
+      step(1 / 30); place.object.updateMatrixWorld(true); const home = place.room.object.parent.matrixWorld.clone().invert();
+      for (const [name, slab] of Object.entries(place.room.slabs)) {
+        const parts: Part[] = []; if (slab.visible && name !== 'floor') slab.traverse((one) => { if (one.isMesh) parts.push(one); }); const [mesh] = parts; if (!mesh) continue;
+        mesh.geometry.computeBoundingBox(); const { boundingBox: box } = mesh.geometry, back = home.clone().multiply(mesh.matrixWorld).invert(), spot = box.min.clone();
+        for (let x = -1.8; x <= 1.8; x += 0.4) for (let z = -5.8; z <= -0.6; z += 0.4) for (const y of [0.4, 1.1, 1.7]) near[name] = Math.min(near[name] ?? 9, box.distanceToPoint(spot.set(x, y, z).applyMatrix4(back)));
+      }
+    }
+    return near;
+  });
+  expect(Object.keys(closest).length).toBeGreaterThan(4); for (const [name, metres] of Object.entries(closest)) expect(metres, name).toBeGreaterThan(0.3);
+});
