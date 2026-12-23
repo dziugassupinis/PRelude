@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What everything on the mountain shares: moonlight, soft light, and the air, which is thick with snow at first and clear as glass later. */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, Break, select, uniform, vec3, vec4, float, exp, length, max, min, mix, smoothstep, positionWorld, cameraPosition, texture3D, normalWorld, texture, normalMap, vec2 } from 'three/tsl';
+import { Fn, If, Loop, Break, cameraPosition, cameraViewMatrix, exp, float, floor, fract, length, max, min, mix, mrt, normalMap, normalWorld, positionWorld, property, select, smoothstep, texture, texture3D, time, uniform, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { MOUNTAIN } from '../../../core/mountain.ts';
 import { buildAmbience } from '../ambience.ts';
 import { grain } from '../grain.ts';
@@ -10,6 +10,7 @@ import { LIGHT, type Shape } from '../ground/shape.ts';
 import type { Lumps } from '../lumps.ts';
 import { settler } from '../settle.ts';
 import type { Heavens } from './heavens.ts';
+import { buildPowder } from './powder.ts';
 
 export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.PointLight, heavens: Heavens) {
   const u = { clock: uniform(0), origin: uniform(new THREE.Vector3()), snow: uniform(1), haze: uniform(0.09), night: uniform(0), aurora: heavens.u.aurora, wind: uniform(20), /** How far the wind has blown, in metres. */ blown: uniform(new THREE.Vector3()), /** Where it blows. */ gale: uniform(new THREE.Vector3(0.93, -0.07, 0.36).normalize()), /** Colours of the thick air: above and below. */ upper: uniform(new THREE.Color(0.52, 0.59, 0.68)), lower: uniform(new THREE.Color(0.31, 0.36, 0.43)),
@@ -22,26 +23,39 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
   const thick = (dir) => mix(vec3(u.lower), vec3(u.upper), smoothstep(-0.35, 0.75, dir.y));
   /** It comes from ahead on the left. Metres along that line, and across it. */
   const DOWN = vec2(0.66, 0.751), along = (p) => p.x.mul(DOWN.x).add(p.z.sub(u.aim).mul(DOWN.y)), across = (p) => p.z.sub(u.aim).mul(DOWN.x).sub(p.x.mul(DOWN.y));
-  /** Powder of the avalanche at a place, 0 to 1. Its front comes in tongues, is round, and is made of billows that roll. */
-  const powder = Fn(([p, fine]) => {
-    const behind = u.front.add(noise(vec3(across(p).mul(0.0085), 0.2, 0.7)).r.sub(0.5).mul(56)).sub(along(p)).toConst(), R = u.size, k = behind.div(R.mul(1.4)).clamp(0, 1).toConst(), top = k.mul(2).sub(k.mul(k)).max(0).sqrt().mul(smoothstep(210, 70, behind).mul(0.75).add(0.25)).mul(1.35).toConst();
-    const q = vec3(p.x.sub(u.front.mul(0.72 * 0.66)), p.y.sub(u.rolled), p.z.sub(u.front.mul(0.72 * 0.751))).toConst(), high = p.y.sub(max(groundAt(p.xz), u.level)).div(R).toConst(), body = top.sub(high).sub(behind.negate().max(0).div(R).mul(2.4)).add(noise(q.mul(0.0165)).g.sub(0.44).mul(2.1)).toVar();
-    If(fine.greaterThan(0.5).and(body.greaterThan(-0.35)), () => { body.addAssign(noise(q.mul(0.052).add(0.4)).g.sub(0.44).mul(0.95).add(noise(q.mul(0.17).add(0.7)).b.sub(0.42).mul(0.42))); });
-    return body.mul(2.6).clamp(0, 1);
+  const powder = buildPowder(noise, u.front);
+  /** A place, seen from the front of the avalanche: how far ahead, how high over the slope, and across. */
+  const ridden = (p) => vec3(along(p).sub(u.front), p.y.sub(max(groundAt(p.xz), u.level)), across(p)).div(u.size.div(27));
+  /** What the picture has to know about the avalanche in front of a point: how it moves over the screen, and how much of the point it hides. */
+  const drifts = property('vec4', 'cloudDrifts');
+  /** The boxes are metres wide. Finer curls come from noise that eats into the edges. It rides on the flow for a second, then starts again, while a second one is halfway. */
+  const curls = Fn(([at, some]) => {
+    const v = powder.runs(at).toConst(), turn = powder.u.clock.div(1.1).toConst(), sum = float(0).toVar();
+    for (const half of [0, 0.5]) { const age = fract(turn.add(half)).toConst(), q = at.sub(v.mul(age.sub(0.5).mul(1.1))).add(floor(turn.add(half)).mul(vec3(17.3, 5.1, 9.7))).toConst(); sum.addAssign(noise(q.mul(0.037)).g.mul(0.5).add(noise(q.mul(0.113).add(0.4)).b.mul(0.5)).mul(age.sub(0.5).abs().mul(-2).add(1))); }
+    return smoothstep(0.6, 0.3, sum).mul(mix(float(0.3), float(0.62), smoothstep(0, 0.8, some)));
   });
   /** What the avalanche adds along a line of sight: its colour, and how much still gets through. */
   const cloud = Fn(([from, dir, far]) => {
-    const left = float(1).toVar(), glow = vec3(0).toVar(), edge = u.front.add(42).toConst(), pace = dir.xz.dot(DOWN).toConst(), start = select(along(from).greaterThan(edge), select(pace.lessThan(-0.001), edge.sub(along(from)).div(pace.min(-0.001)), float(1e5)), float(0)).toConst(), end = min(far, start.add(230)).toConst();
+    const left = float(1).toVar(), glow = vec3(0).toVar(), edge = u.front.add(36).toConst(), pace = dir.xz.dot(DOWN).toConst(), start = select(along(from).greaterThan(edge), select(pace.lessThan(-0.001), edge.sub(along(from)).div(pace.min(-0.001)), float(1e5)), float(0)).toConst(), end = min(far, start.add(230)).toConst(), deep = float(0).toVar();
     If(end.greaterThan(start.add(0.5)), () => {
-      const span = end.sub(start).toConst(), jitter = grain(u.clock).toConst(), last = start.toVar(), lamp = vec3(0.34, 0.86, 0.38).normalize();
-      Loop(17, ({ i }) => {
-        const n = float(i).add(jitter).div(17).toConst(), t = start.add(span.mul(n.mul(0.45).add(n.mul(n).mul(0.55)))).toConst(), dt = t.sub(last).toConst(), p = from.add(dir.mul(t)).toConst(); last.assign(t);
-        const here = powder(p, float(1)).toConst();
-        If(here.greaterThan(0.01), () => {
-          const over = powder(p.add(lamp.mul(u.size.mul(0.3))), float(0)).toConst(), lit = exp(over.mul(-2.9)).mul(0.8).add(here.oneMinus().mul(0.12)).add(0.06).clamp(0, 1), light = mix(vec3(u.lower).mul(0.62), vec3(u.upper).mul(2.45), lit).toConst(), haze = exp(t.mul(u.haze).negate()).toConst();
-          const pass = exp(here.mul(dt).mul(-0.3)).toConst(), took = left.mul(pass.oneMinus()).toConst(); glow.addAssign(mix(thick(dir), light, haze).mul(took)); left.mulAssign(pass);
-        });
-        If(left.lessThan(0.04), () => { left.assign(0); Break(); });
+      // Long steps through clear air, short ones as soon as there is powder.
+      const t = start.add(grain(time).mul(start.mul(0.03).add(3.5))).toVar(), inside = float(0).toVar();
+      Loop(54, () => {
+        If(t.greaterThan(end).or(left.lessThan(0.03)), () => { Break(); });
+        const p = from.add(dir.mul(t)).toConst(), at = ridden(p).toConst(), some = powder.at(at).toConst(), long = t.mul(0.03).add(3.5).toConst(), short = t.mul(0.006).add(0.8).toConst();
+        If(some.x.greaterThan(0.03).and(inside.lessThan(0.5)), () => { /* Just came in: back to where it may have begun. */ inside.assign(1); t.subAssign(long.sub(short).mul(0.8)); })
+          .ElseIf(some.x.greaterThan(0.03), () => {
+            const eaten = curls(at, some.x).toConst(), here = some.x.sub(eaten).mul(2.8).clamp(0, 1).toConst();
+            const lit = some.y.mul(0.95).add(0.05).mul(/* Folds are darker. */ smoothstep(0.75, 0.05, eaten).mul(0.62).add(0.38)).add(here.oneMinus().mul(0.08)).clamp(0, 1), light = mix(vec3(u.lower).mul(0.5), vec3(u.upper).mul(2.5), lit).toConst(), haze = exp(t.mul(u.haze).negate()).toConst();
+            const pass = exp(here.mul(short).mul(-0.42)).toConst(), took = left.mul(pass.oneMinus()).toConst(); glow.addAssign(mix(thick(dir), light, haze).mul(took)); left.mulAssign(pass); deep.addAssign(t.mul(took)); t.addAssign(short);
+          }).Else(() => { inside.assign(0); t.addAssign(long); });
+      });
+      If(left.lessThan(0.03), () => { left.assign(0); });
+      // Where that piece of cloud was in the last picture, or the steady camera would smear it.
+      If(left.lessThan(0.97), () => {
+        const p = from.add(dir.mul(deep.div(left.oneMinus()))).toConst(), v = powder.runs(ridden(p)).toConst(), speed = v.x.add(powder.u.ride).toConst(), before = p.sub(vec3(DOWN.x.mul(speed).sub(DOWN.y.mul(v.z)), v.y, DOWN.y.mul(speed).add(DOWN.x.mul(v.z))).mul(powder.u.dt)).toConst();
+        const now2 = velocity.currentProjectionMatrix.mul(cameraViewMatrix).mul(vec4(p.add(u.origin), 1)).toConst(), was = velocity.previousProjectionMatrix.mul(velocity.previousCameraViewMatrix).mul(vec4(before.add(u.origin), 1)).toConst();
+        drifts.assign(vec4(now2.xy.div(now2.w).sub(was.xy.div(was.w)), /* Where the ground still shines through, it counts. */ smoothstep(0.35, 0.95, left.oneMinus()), 1));
       });
     });
     return vec4(glow, left);
@@ -62,7 +76,9 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
     });
     return out;
   });
-  const settle = settler(sky, lamps, veil);
+  /** Tells the steady camera how the avalanche in front of a surface moves. */
+  const moves = <M extends THREE.NodeMaterial>(material: M): M => { material.mrtNode = mrt({ velocity: vec4(mix(velocity, drifts.xy, drifts.z), 0, 1) }); return material; };
+  const plain = settler(sky, lamps, veil), settle = (material, look, options) => moves(plain(material, look, options));
   /** Turns a scanned rock into one that stands in the snow: grey and dark, with snow on everything that faces up. */
   function snowed(group: THREE.Object3D): THREE.Object3D {
     const known = new Map<THREE.Material, THREE.Material>();
@@ -78,6 +94,6 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
     return group;
   }
   const at = new THREE.Vector3(...LIGHT.mountain);
-  return { u, cloud, sky, moon, lamps, here, groundAt, noise, thick, veil, settle, snowed, heavens, /** Keeps the moon's sharp shadows around the player. */ follow(x: number, y: number, z: number): void { const step = 40 / 2048 * 8; moon.target.position.set(Math.round(x / step) * step, y, Math.round(z / step) * step); moon.position.copy(moon.target.position).addScaledVector(at, 70); } };
+  return { u, cloud, powder, moves, sky, moon, lamps, here, groundAt, noise, thick, veil, settle, snowed, heavens, /** Keeps the moon's sharp shadows around the player. */ follow(x: number, y: number, z: number): void { const step = 40 / 2048 * 8; moon.target.position.set(Math.round(x / step) * step, y, Math.round(z / step) * step); moon.position.copy(moon.target.position).addScaledVector(at, 70); } };
 }
 export type MountainAir = ReturnType<typeof buildMountainAir>;

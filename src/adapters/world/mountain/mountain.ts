@@ -100,7 +100,11 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
         sudden: now.white * (1 - now.white) * 2, shake: shake + roar * 0.95 + (opened && since < 5 ? 0.34 * smooth(0.2, 1.4, since) * (1 - smooth(3.6, 5, since)) : 0) + now.snow * 0.05 * inside,
       });
     },
-    prepare(gpu, { journey }) { if (!painted || (journey.chapter.id === 'mountain' && journey.story > SLIDE.breaks)) { heavens.update(gpu, !painted); painted = true; } },
+    prepare(gpu, { dt, journey }) {
+      const { story } = journey; air.powder.work(gpu, dt, journey.chapter.id === 'mountain' && story < SLIDE.hits + 0.9 ? mountainWeather(story).slide : 0, air.u.front.value as number);
+      if (!painted || (journey.chapter.id === 'mountain' && journey.story > SLIDE.breaks)) { heavens.update(gpu, !painted); painted = true; }
+    },
+    lighten(gpu) { air.powder.lighten(gpu); },
     step(body, left) { if (surfaceAt(body.x, body.z) !== 0) snow.press(body.x, body.z, body.yaw, left, groundAt); },
     near: ({ pitch }) => (lights > TUNING.sky.from && pitch > TUNING.sky.down ? { what: 'sky', which: 0 } : null),
     touched(_, body) { waves.touch(body); },

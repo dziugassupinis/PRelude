@@ -40,7 +40,7 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   Costs 0.2 ms, and 0.7 when a gust fills the picture under the great wave: evening 8.6, receding 9.1, storm 8.5, wave 9.7 ms.
   Learned: the sand already uses all 16 pictures that a shader is sure to have, so the map is looked up at the corners of the triangles. Half of the noise lies under 0.47: with guessed thresholds it hardly ever
   rained. Shafts that stand straight look like a stage curtain. Everything that is only worked out when it rains still has to run once in `prepare()`.
-- **Step 5, the great wave: done.** `scripts/breaker.ts`, `island/breaker.ts` (what it writes), `island/sea.ts`.
+- [x] **5. The great wave.** `scripts/breaker.ts`, `island/breaker.ts` (what it writes), `island/sea.ts`.
   The wave is no longer one drawn line. A script works out once how a wave steepens and throws its lip (a row of 256 points on the water, after Baker, Meiron and Orszag). When the lip gets too thin for the
   points it goes on as a stream in free fall until it lands. The game gets 28 shapes of 176 points, 53 KB, with how thick the water is at every point. Drawn beside each other, each a little further fallen,
   they make a wave that has landed far away and still hangs open above the door. It only ever falls further with the story, and then stands, while water keeps running through it.
@@ -49,6 +49,14 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   The three seas are now worked out in half as many passes (four parts joined at once), with the same numbers to the sixth digit.
   Learned: such a calculation explodes unless places and slopes lose the same fine ripples. Points that fall on their own leave the crest, so the lip has to be a stream that is fed from behind. Where it is thin, both sides
   have to move together, or one shows through the other.
+- [x] **6. An avalanche that flows.** `mountain/powder.ts`: air in 96 x 32 x 160 boxes of 2 m that travel with the front. The wind of the ride blows towards it, piles up before it and rolls the cloud over, the sliding
+  snow throws up bursts, and seven rounds of pressure make it all flow around itself. The story still says where the front is and when it hits, so timing and sound stay. Before the slope breaks and after the white nothing is worked out.
+  `air.ts` walks through it with long steps in clear air and short ones in powder. Finer curls come from noise that rides on the flow for a second. Each box knows how much light gets to it from the bright side of the sky.
+  Slower computers get an eighth of the boxes, 4 m wide. A jump into the middle starts with a rough cloud and has a real one 90 steps later.
+  Costs 1.5 ms while it slides: slide 8.8, hit 8.3 ms (new in `cost.ts`), 5.7 and 4.8 for a slower computer.
+  Learned: the streaks of the old one came from the steady camera, which didn't know that the cloud moves. Every surface on the mountain now tells it how the cloud in front of it moves (`drifts`, `moves()`).
+  A sharp lookup and a push for small whirls make noise from box to box; slices through the boxes show it at once, the picture doesn't. Bursts have to travel almost as fast as the front, or they are gone before they grow.
+  Along the edge where the cloud rises from behind the ground, a fine row of points stays for a second: there the camera has nothing to remember.
 
 ## How much room there is
 

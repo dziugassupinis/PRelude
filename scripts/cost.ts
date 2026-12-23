@@ -10,7 +10,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const LIMIT = 10, [, , width = '1728', height = '1117', dpr = '2'] = process.argv, only = process.env.ONLY?.split(',') ?? [], against = process.env.AGAINST;
-const MOMENTS: [name: string, chapter: string, story: number, z?: number, yaw?: number][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['still', 'island', 34, -72], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125], ['blizzard', 'mountain', 8, -20], ['slide', 'mountain', 28.9, -60], ['night', 'mountain', 54, -112], ['lights', 'mountain', 54, -112], ['drift', 'moon', 0, -3], ['squids', 'moon', 32, -56], ['avenue', 'moon', 58, -112]];
+const MOMENTS: [name: string, chapter: string, story: number, z?: number, yaw?: number][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['still', 'island', 34, -72], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125], ['blizzard', 'mountain', 8, -20], ['slide', 'mountain', 28.9, -60], ['hit', 'mountain', 29.8, -62], ['night', 'mountain', 54, -112], ['lights', 'mountain', 54, -112], ['drift', 'moon', 0, -3], ['squids', 'moon', 32, -56], ['avenue', 'moon', 58, -112]];
 const wanted = MOMENTS.filter(([name]) => !only.length || only.includes(name));
 for (const name of only) if (!MOMENTS.some(([known]) => known === name)) throw new Error(`No moment is called ${name}. There are ${MOMENTS.map(([known]) => known).join(', ')}.`);
 interface Row { readonly name: string; readonly card: number; readonly worst: number; readonly processor: number }

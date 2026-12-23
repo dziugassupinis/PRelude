@@ -57,6 +57,6 @@ export function buildVault(air: MountainAir) {
     If(u.sliding.greaterThan(0.5), () => { const c = air.cloud(cameraPosition.sub(u.origin), dir, float(420)).toConst(); seen.assign(seen.mul(c.a).add(c.rgb)); });
     return vec4(seen, 1);
   })();
-  const object = new THREE.Mesh(new THREE.SphereGeometry(7000, 48, 32), material); object.frustumCulled = false; /* Last of the solid things, so nothing is worked out that the ground hides. */ object.renderOrder = 1; object.name = 'vault';
+  air.moves(material); const object = new THREE.Mesh(new THREE.SphereGeometry(7000, 48, 32), material); object.frustumCulled = false; /* Last of the solid things, so nothing is worked out that the ground hides. */ object.renderOrder = 1; object.name = 'vault';
   return { object, update(at: THREE.Vector3): void { object.parent!.worldToLocal(object.position.copy(at)); } };
 }
