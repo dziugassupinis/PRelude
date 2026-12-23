@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, Loop, atan, cos, exp, float, instanceIndex, log, max, mix, sin, smoothstep, texture, texture3D, textureStore, uniform, uvec2, vec2, vec3, vec4 } from 'three/tsl';
 import type { Skylight } from '../skylight.ts';
 
-const TURNS = 384, RINGS = 48, NEAR = 5, FAR = 900;
+const TURNS = 256, RINGS = 24, NEAR = 5, FAR = 900;
 /** Metres until the field repeats. */
 const WIDE = 260;
 export function buildGusts(skylight: Skylight, u) {
@@ -20,14 +20,13 @@ export function buildGusts(skylight: Skylight, u) {
   const shower = (xz) => smoothstep(0.39, 0.57, texture3D(skylight.noise, vec3(xz.sub(w.drift.mul(0.8)).div(WIDE * 5.3), 0.17), 0).g);
   const map = Object.assign(new THREE.StorageTexture(TURNS, RINGS), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const steep = Math.log(FAR / NEAR), away = (k) => exp(k.mul(steep)).mul(NEAR);
+  const thick = (spot, far) => /* Far away single gusts run into each other. */ mix(gust(spot).pow(2), float(0.3), smoothstep(120, 420, far)).mul(shower(spot).mul(1.6).add(0.12));
+  /** Every point of the map walks its own way in ten steps. One long walk per direction would do less, but the card would wait for it. */
   const gather = Fn(() => {
-    const turn = float(instanceIndex).add(0.5).div(TURNS).sub(0.5).mul(2 * Math.PI).toConst(), dir = vec2(sin(turn), cos(turn).negate()).toConst(), sum = float(0).toVar(), was = float(0).toVar();
-    Loop(RINGS, ({ i }) => {
-      const far = away(float(i).add(0.5).div(RINGS)).toConst(), spot = w.eye.add(dir.mul(far.add(was).mul(0.5))).toConst(), /* Far away single gusts run into each other. */ here = mix(gust(spot).pow(2), float(0.3), smoothstep(120, 420, far)).mul(shower(spot).mul(1.6).add(0.12)).toConst();
-      sum.addAssign(here.mul(far.sub(was))); was.assign(far);
-      textureStore(map, uvec2(instanceIndex, i), vec4(sum, here, 0, 1)).toWriteOnly();
-    });
-  })().compute(TURNS, [64]);
+    const i = instanceIndex.mod(TURNS).toConst(), j = instanceIndex.div(TURNS).toConst(), turn = float(i).add(0.5).div(TURNS).sub(0.5).mul(2 * Math.PI).toConst(), dir = vec2(sin(turn), cos(turn).negate()).toConst(), end = away(float(j).add(0.5).div(RINGS)).toConst(), sum = float(0).toVar(), was = float(0).toVar();
+    Loop(10, ({ i: k }) => { const far = end.mul(float(k).add(1).div(10).pow(1.6)).toConst(), middle = far.add(was).mul(0.5).toConst(); sum.addAssign(thick(w.eye.add(dir.mul(middle)), middle).mul(far.sub(was))); was.assign(far); });
+    textureStore(map, uvec2(i, j), vec4(sum, 0, 0, 1)).toWriteOnly();
+  })().compute(TURNS * RINGS, [64]);
   let built = false;
   return {
     w, gust,

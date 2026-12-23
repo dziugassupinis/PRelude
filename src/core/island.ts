@@ -10,6 +10,9 @@ export const ISLAND = {
   shore: -44, door: { x: 5, z: -138 }, ship: { x: -23, z: -99 }, /** Left behind by the sea, a step beside the way. */ shell: { x: -1.75, z: -73 },
 } as const;
 
+/** The great wave: its height in metres, and where it comes from and stops, as z. */
+export const WAVE = { height: 46, from: -430, to: -218 } as const;
+
 /** The middle of the way, as x for every z. */
 export const pathX = (z: number): number => { const t = smooth(-12, ISLAND.door.z, z); return Math.sin(t * Math.PI * 1.15) * -5.5 * (1 - t) + ISLAND.door.x * smooth(-70, ISLAND.door.z + 8, z); };
 
@@ -33,12 +36,12 @@ export const islandProgress = (z: number): number => Math.max(0, Math.min(1, (z 
 
 export interface IslandWeather {
   /** Height of the sea. */ readonly sea: number; /** 0 fair, 1 full storm. */ readonly storm: number; readonly rain: number;
-  /** Metres per second. */ readonly wind: number; /** 0 no wave, 1 towering over the door. */ readonly wave: number; /** 1 while thunder may strike. */ readonly thunder: number;
+  /** Metres per second. */ readonly wind: number; /** 0 no wave, 1 towering over the door. */ readonly wave: number; /** Where it stands, as z. */ readonly waveAt: number; /** 0 a round swell, 1 its lip has fallen. */ readonly falls: number; /** 1 while thunder may strike. */ readonly thunder: number;
 }
 /** The directed weather: every value follows the story, which runs from 0 to 64 seconds. */
 export function islandWeather(story: number): IslandWeather {
   const storm = smooth(12, 38, story);
-  return { sea: mix(ISLAND.sea, ISLAND.low, smooth(12.5, 32, story)), storm, rain: smooth(24, 38, story), wind: mix(3.5, 24, smooth(10, 42, story)), wave: smooth(36, 64, story), thunder: smooth(26, 30, story) };
+  return { sea: mix(ISLAND.sea, ISLAND.low, smooth(12.5, 32, story)), storm, rain: smooth(24, 38, story), wind: mix(3.5, 24, smooth(10, 42, story)), wave: smooth(36, 64, story), waveAt: mix(WAVE.from, WAVE.to, smooth(36, 66, story)), falls: smooth(42, 66, story), thunder: smooth(26, 30, story) };
 }
 /** 0 while there is time, 1 when everyone would run: as soon as the wave stands over the horizon. */
 export const islandHurry = (story: number): number => smooth(0.12, 0.4, islandWeather(story).wave);

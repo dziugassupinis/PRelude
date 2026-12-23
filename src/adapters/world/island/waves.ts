@@ -56,14 +56,15 @@ export function buildWaves() {
     a1.element(instanceIndex).assign(vec4(pair(ih.mul(k.x), ih.mul(k.y)), pair(h.mul(k.x.mul(n.x)).negate(), h.mul(k.y.mul(n.y)).negate())));
   })().compute(COUNT, [64]);
 
+  // Each pass joins four parts, not two. That is twice the work in half as many passes, and what takes time is one pass waiting for the other.
   const steps = [];
-  for (let pass = 0; pass < LOG * 2; pass++) {
-    const down = pass >= LOG, size = 2 << (pass % LOG), [from0, from1, to0, to1] = pass % 2 ? [b0, b1, a0, a1] : [a0, a1, b0, b1];
+  for (let pass = 0; pass < LOG; pass++) {
+    const down = pass >= LOG / 2, size = 4 ** (pass % (LOG / 2) + 1), [from0, from1, to0, to1] = pass % 2 ? [b0, b1, a0, a1] : [a0, a1, b0, b1];
     steps.push(Fn(() => {
-      const { c, x, y } = place(), i = down ? y : x, even = i.div(size).mul(size / 2).add(i.mod(size / 2)).toConst(), base = c.mul(N * N).toConst();
-      const at = (j) => (down ? base.add(j.mul(N)).add(x) : base.add(y.mul(N)).add(j)), p = at(even).toConst(), q = at(even.add(N / 2)).toConst(), angle = float(i).div(size).mul(2 * Math.PI).toConst(), t = vec2(cos(angle), sin(angle)).toConst();
-      const turned = (v) => vec4(times(v.xy, t), times(v.zw, t));
-      to0.element(instanceIndex).assign(from0.element(p).add(turned(from0.element(q)))); to1.element(instanceIndex).assign(from1.element(p).add(turned(from1.element(q))));
+      const { c, x, y } = place(), i = down ? y : x, first = i.div(size).mul(size / 4).add(i.mod(size / 4)).toConst(), base = c.mul(N * N).toConst();
+      const at = (j) => (down ? base.add(j.mul(N)).add(x) : base.add(y.mul(N)).add(j)), parts = [0, 1, 2, 3].map((n) => at(first.add(n * N / 4)).toConst()), angle = float(i).div(size).mul(2 * Math.PI).toConst(), t = vec2(cos(angle), sin(angle)).toConst(), t2 = times(t, t).toConst();
+      const turned = (v, by) => vec4(times(v.xy, by), times(v.zw, by)), join = (from) => { const [a, b, c, d] = parts.map((p) => from.element(p).toConst()); return a.add(turned(c, t2)).add(turned(b.add(turned(d, t2)).toConst(), t)); };
+      to0.element(instanceIndex).assign(join(from0)); to1.element(instanceIndex).assign(join(from1));
     })().compute(COUNT, [64]));
   }
   /** Foam of the picture before and of this one. */

@@ -1,6 +1,6 @@
 /** The island: directs walls, light, weather, sea and door along the story. */
 import * as THREE from 'three/webgpu';
-import { ISLAND, groundAt, islandBounds, islandProgress, islandWeather, pathX } from '../../../core/island.ts';
+import { ISLAND, WAVE, groundAt, islandBounds, islandProgress, islandWeather, pathX } from '../../../core/island.ts';
 import { mix, smooth } from '../../../core/noise.ts';
 import { TUNING } from '../../../core/tuning.ts';
 import { atFeet } from '../../../core/reach.ts';
@@ -116,7 +116,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       while (nextStrike < STRIKES.length && story > STRIKES[nextStrike]![0]) { const [, x, z, size] = STRIKES[nextStrike]!, wreck = x === ISLAND.ship.x; strike(moment, x, wreck ? 21 : now.sea, z, size); if (size > 1) shake = Math.max(shake, 0.5); nextStrike += 1; struck = 0; }
       struck += flows; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; strike(moment, Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
       weather.update(flows, now, calm);
-      const waveAt = mix(-430, -218, smooth(36, 66, story)); sea.update(camera.position.clone().sub(origin), now.wave, waveAt); wall.at.value = origin.z + waveAt; wall.foot.value = origin.y + now.sea; wall.top.value = origin.y + now.sea + now.wave * 46;
+      sea.update(camera.position.clone().sub(origin), now); wall.at.value = origin.z + now.waveAt; wall.foot.value = origin.y + now.sea; wall.top.value = origin.y + now.sea + now.wave * WAVE.height;
       dome.update(camera.position);
 
       // The light waits in the room, leads across the beach, and slips under the door.
