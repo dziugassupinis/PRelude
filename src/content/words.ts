@@ -1,6 +1,11 @@
 /** Everything the game says. Nothing before the end may mention a pull request. */
 export const WORDS = {
-  begin: 'Click to begin', soundOff: 'Sound is off. M turns it on.', soundOn: 'Sound is on. M turns it off.', paused: 'Paused', goOn: 'Click to continue',
+  begin: 'Click to begin', full: ['Opens in full screen. Press', 'Esc', 'to leave it.'], paused: 'Paused', goOn: 'Click to continue',
+  /** Keys and what they do. A word without a key stands for itself. */
+  keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Space', 'E', 'Click'], 'Open doors']],
+  sound: { key: 'M', off: 'Sound is off', on: 'Sound is on' }, door: [['Space', 'E', 'Click'], 'Open the door'],
+  /** What the name turns into, before the PR it ends with. */
+  ask: ['please', 'review', 'my'],
   review: 'Review it on GitHub', share: 'Send your own', noPr: 'This one is waiting for a pull request.',
   form: { link: 'Link to your pull request', why: 'What changed, in one line (optional)', copy: 'Copy the invitation', copied: 'Copied. Now paste it into a chat.', wrong: 'That needs the full link to a pull request, ending in /pull/ and a number.', failed: 'The browser refused to copy. Here is the text:', back: 'Back' },
   /** What the author posts. It keeps the secret. */

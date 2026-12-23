@@ -13,14 +13,30 @@ const words = (page: Page) => page.evaluate(() => `${document.title} ${document.
 
 test('keeps the secret until the end, then shows the way to the pull request', async ({ page }) => {
   const errors = await open(page, `#${PR}`);
-  await expect(page.locator('#title')).toBeVisible();
+  await expect(page.locator('#title')).toBeVisible(); await expect(page.locator('#hint')).toContainText('Opens in full screen. Press Esc to leave it.'); await expect(page.locator('#keys')).toContainText('Open doors');
   expect(await words(page)).not.toMatch(/octocat|hello-world|pull request|github|review/i);
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => game.visit.stage)).toBe('walking');
   await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
   const go = page.getByRole('link', { name: 'Review it on GitHub' });
-  await expect(go).toBeVisible({ timeout: 8000 }); await expect(go).toHaveAttribute('href', PR); await expect(page.locator('#end h2')).toHaveText('hello-world #42');
+  await expect(go).toBeVisible({ timeout: 8000 }); await expect(page.locator('#title')).toHaveText('please review my PR'); await expect(go).toHaveAttribute('href', PR); await expect(page.locator('#end h2')).toHaveText('hello-world #42');
   expect(errors).toEqual([]);
+});
+
+test('turns the name into the request without a jump', async ({ page }) => {
+  await open(page, `#${PR}`); await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
+  // Looks at both parts of the name in every picture, until the sentence stands.
+  const moves = await page.evaluate(() => new Promise<{ pr: number; elude: number }>((done) => {
+    const most = { pr: 0, elude: 0 }, box = (one: Element | null) => one?.getBoundingClientRect(); let pr = box(document.getElementById('pr')), elude = box(document.getElementById('elude')), changed = false; const began = performance.now();
+    const look = () => {
+      const ghost = document.querySelector('.ghost'), now = box(document.getElementById('pr'))!, tail = box(ghost ?? document.getElementById('elude'));
+      // The moment of the change is where it used to jump. Later "PR" is meant to move.
+      if (ghost && !changed) { changed = true; most.pr = Math.hypot(now.left - pr!.left, now.top - pr!.top) + Math.abs(now.width - pr!.width); most.elude = Math.hypot(tail!.left - elude!.left, tail!.top - elude!.top) + Math.abs(tail!.width - elude!.width); }
+      pr = now; elude = tail ?? elude; if (changed || performance.now() - began > 8000) done(changed ? most : { pr: 999, elude: 999 }); else requestAnimationFrame(look);
+    };
+    look();
+  }));
+  expect(moves.pr).toBeLessThan(3); expect(moves.elude).toBeLessThan(3);
 });
 
 test('can be walked from the first door to the last with keys alone', async ({ page }) => {
@@ -50,10 +66,12 @@ test('makes a link for someone else that works and gives nothing away', async ({
 test('is silent until M is pressed, and loads no sound before that', async ({ page }) => {
   const sounds: string[] = []; page.on('request', (r) => { if (r.url().includes('/sound/')) sounds.push(r.url()); });
   const errors = await open(page, ''); expect(sounds).toEqual([]);
-  await page.keyboard.press('KeyM'); await expect(page.locator('#keys')).toHaveText('Sound is on. M turns it off.');
+  const sound = page.locator('#keys .sound'); await expect(sound).toContainText('Sound is off');
+  await page.keyboard.press('KeyM'); await expect(sound).toContainText('Sound is on');
   await expect.poll(() => sounds.length, { timeout: 10_000 }).toBeGreaterThan(50);
   expect(sounds.some((url) => url.includes('prelude.mp3'))).toBe(false);
-  await page.keyboard.press('KeyM'); await expect(page.locator('#keys')).toHaveText('Sound is off. M turns it on.'); expect(errors).toEqual([]);
+  // The button does the same with the mouse, and doesn't start the walk.
+  await sound.click(); await expect(sound).toContainText('Sound is off'); expect(await page.evaluate(() => game.visit.stage)).toBe('title'); expect(errors).toEqual([]);
 });
 
 test('Esc stops the walk, and a click goes on', async ({ page }) => {

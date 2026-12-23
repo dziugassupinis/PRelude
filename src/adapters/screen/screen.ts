@@ -11,10 +11,28 @@ function make<K extends keyof HTMLElementTagNameMap>(name: K, props: Partial<HTM
 
 /** The few words over the picture, and the pull request at the end. */
 export function buildScreen(links: LinkWriter) {
-  const { dataset } = document.body, end = get('end'), pause = get('pause');
-  get('hint').textContent = WORDS.begin; get('keys').textContent = WORDS.soundOff;
-  pause.append(make('b', { textContent: WORDS.paused }), make('span', { textContent: WORDS.goOn }), make('small', { textContent: WORDS.soundOff }));
+  const { dataset } = document.body, end = get('end'), pause = get('pause'), sounds: HTMLButtonElement[] = [], on = { /** The player pressed the sound button. */ sound: (): void => undefined };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let telling = 0;
+  const cap = (key: string) => make('kbd', { textContent: key }), rule = (keys: readonly string[], what: string) => make('li', {}, ...keys.map(cap), make('span', { textContent: what }));
+  function soundButton(): HTMLButtonElement { const one = make('button', { type: 'button', className: 'sound', onclick: () => { one.blur(); on.sound(); } }, cap(WORDS.sound.key), make('span', { textContent: WORDS.sound.off })); sounds.push(one); return one; }
+  /** Everything a player can do, as keys. */
+  const manual = () => [make('ul', { className: 'keys' }, ...WORDS.keys.map(([keys, what]) => rule(keys, what))), soundButton()];
+  const [opens, escape, leave] = WORDS.full, full = () => make('p', { className: 'full' }, `${opens} `, cap(escape), ` ${leave}`);
+  get('hint').append(make('b', { textContent: WORDS.begin }), full()); get('keys').append(...manual()); get('open').append(...WORDS.door[0].map(cap), make('span', { textContent: WORDS.door[1] }));
+  pause.append(make('b', { textContent: WORDS.paused }), make('span', { textContent: WORDS.goOn }), full(), ...manual());
 
+  /** The name turns into the request: "elude" fades, and "PR" moves to the end of the sentence that appears before it. */
+  function ask(sentence: boolean, moving: boolean): void {
+    const title = get('title'), pr = get('pr'), elude = get('elude'), from = pr.getBoundingClientRect(), tail = elude.getBoundingClientRect(), size = getComputedStyle(title).fontSize;
+    const words = sentence ? WORDS.ask.map((word) => make('span', { textContent: word })) : [];
+    title.prepend(...words.flatMap((word) => [word, ' '])); title.classList.toggle('sentence', sentence); title.setAttribute('aria-label', [...(sentence ? WORDS.ask : []), 'PR'].join(' ')); dataset.title = 'pr'; elude.remove();
+    if (!moving) return;
+    const ghost = make('span', { className: 'ghost', textContent: elude.textContent }), to = pr.getBoundingClientRect(), slow = 'cubic-bezier(0.6, 0, 0.1, 1)';
+    Object.assign(ghost.style, { left: `${tail.left}px`, top: `${tail.top}px`, fontSize: size }); ghost.setAttribute('aria-hidden', 'true'); get('screen').append(ghost);
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1300, easing: 'ease', fill: 'forwards' }).onfinish = () => { ghost.remove(); };
+    pr.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: 'none' }], { duration: 2200, delay: 700, easing: slow, fill: 'backwards' });
+    words.forEach((word, i) => { word.animate([{ opacity: 0, transform: 'translateY(0.12em)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 2100 + i * 330, easing: 'ease-out', fill: 'backwards' }); });
+  }
   function showPr(invitation: Invitation | null): void {
     const share = make('button', { type: 'button', className: 'quiet', textContent: WORDS.share, onclick: () => showForm(invitation) });
     if (!invitation) { end.replaceChildren(make('p', { textContent: WORDS.noPr }), make('div', { className: 'row' }, share)); share.className = ''; return; }
@@ -37,18 +55,21 @@ export function buildScreen(links: LinkWriter) {
 
   return {
     ready(): void { dataset.ready = ''; },
-    /** The huge name: on, fading, or down to its first two letters. */
-    title(state: 'on' | 'gone' | 'pr'): void {
-      if (state === 'pr') { const all = get('title').getBoundingClientRect(), pr = get('pr').getBoundingClientRect(); get('title').style.setProperty('--middle', `${((all.left + all.width / 2) - (pr.left + pr.width / 2)) * (21 / 25.5) / innerWidth * 100}vw`); }
-      dataset.title = state;
-    },
+    on,
+    /** The huge name: on, or fading. */
+    title(state: 'on' | 'gone'): void { dataset.title = state; },
     hint(on: boolean): void { if (on) dataset.hint = ''; else delete dataset.hint; },
-    keys(text: string): void { get('keys').textContent = text; get('pause').querySelector('small')!.textContent = text; },
+    /** Shows whether the sound is on, on every button and for a moment in the picture. */
+    sound(isOn: boolean): void {
+      const text = isOn ? WORDS.sound.on : WORDS.sound.off, said = get('said'); for (const button of sounds) { button.lastElementChild!.textContent = text; button.classList.toggle('on', isOn); }
+      said.textContent = text; dataset.said = ''; clearTimeout(telling); telling = window.setTimeout(() => { delete dataset.said; }, 1800);
+    },
     stage(name: string): void { dataset.stage = name; pause.hidden = name !== 'paused'; },
-    reach(on: boolean): void { if (on) dataset.reach = ''; else delete dataset.reach; },
-    reveal(invitation: Invitation | null): void { showPr(invitation); end.hidden = false; },
+    /** A door can be opened from here. The first time it also says how. */
+    reach(on: boolean, teach: boolean): void { if (on) dataset.reach = teach ? 'teach' : ''; else delete dataset.reach; },
+    reveal(invitation: Invitation | null): void { ask(invitation !== null, !calm); showPr(invitation); end.hidden = false; },
     /** Without the walk there is still the way to the PR. */
-    plain(invitation: Invitation | null): void { dataset.plain = ''; showPr(invitation); end.append(make('p', { textContent: WORDS.without })); end.hidden = false; },
+    plain(invitation: Invitation | null): void { dataset.plain = ''; ask(invitation !== null, false); showPr(invitation); end.append(make('p', { textContent: WORDS.without })); end.hidden = false; },
   };
 }
 export type Screen = ReturnType<typeof buildScreen>;

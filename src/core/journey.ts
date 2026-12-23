@@ -1,9 +1,10 @@
 import { CHAPTERS, type Chapter, type ChapterId } from './chapters.ts';
+import { islandHurry } from './island.ts';
 import { TUNING } from './tuning.ts';
 
 export type Phase = 'inside' | 'unfolding' | 'outside';
 export type JourneyEvent =
-  | { type: 'knocked' } | { type: 'opening'; chapter: ChapterId } | { type: 'crossed'; chapter: ChapterId }
+  | { type: 'knocked' } | { type: 'opening'; chapter: ChapterId; /** Someone is running towards it. */ fast: boolean } | { type: 'crossed'; chapter: ChapterId }
   | { type: 'sealed' } | { type: 'unfolding'; chapter: ChapterId } | { type: 'outside'; chapter: ChapterId } | { type: 'summoned' };
 
 /** What the journey has to know about the player in this moment. */
@@ -15,6 +16,7 @@ export interface Situation {
   /** Metres into the new room. */ readonly depth: number;
   /** Whether the way the player came is out of sight. */ readonly backUnseen: boolean;
   /** Whether the world behind the door is ready. */ readonly nextReady: boolean;
+  /** Metres per second. */ readonly speed: number;
 }
 
 /** Where the player is in the walk, what the door does and how far the story is. Decides, never draws. */
@@ -27,29 +29,34 @@ export class Journey {
   /** 0 shut, 1 open. */ door = 0;
   opening = false;
   /** The player asked, but the next world isn't loaded yet. */ asked = false;
+  /** Whether the door flies open instead of swinging. */ fast = false;
+  /** Seconds that an early press still counts. */ private early = 0;
   /** Whether the way back is gone. */ sealed = true;
   /** Whether the door came to the player. */ summoned = false;
 
   get chapter(): Chapter { return CHAPTERS[this.index]!; }
   get next(): Chapter | null { return CHAPTERS[this.index + 1] ?? null; }
+  /** Someone runs, or should. */
+  private hurried(now: Situation): boolean { return now.speed > TUNING.walk.speed * 1.15 || (this.chapter.id === 'island' && this.phase === 'outside' && islandHurry(this.story) > 0.5); }
   /** Whether the door can be touched from here. */
-  canOpen(now: Situation): boolean { return this.next !== null && !this.opening && !this.asked && now.facesDoor && now.toDoor < TUNING.door.reach && (this.phase === 'outside' || this.chapter.unfolds === 0); }
+  canOpen(now: Situation): boolean { return this.next !== null && !this.opening && !this.asked && now.facesDoor && now.toDoor < (this.hurried(now) ? TUNING.door.fast.reach : TUNING.door.reach) && (this.phase === 'outside' || this.chapter.unfolds === 0); }
 
   touch(now: Situation): JourneyEvent[] {
-    if (!this.canOpen(now)) return [];
-    this.asked = true;
+    if (!this.canOpen(now)) { this.early = TUNING.door.early; return []; }
+    this.asked = true; this.early = 0; this.fast = this.hurried(now);
     return [{ type: 'knocked' }, ...this.answer(now)];
   }
   private answer(now: Situation): JourneyEvent[] {
     if (!this.asked || this.opening || !now.nextReady || !this.next) return [];
     this.opening = true;
-    return [{ type: 'opening', chapter: this.next.id }];
+    return [{ type: 'opening', chapter: this.next.id, fast: this.fast }];
   }
 
   update(dt: number, now: Situation): JourneyEvent[] {
     const events: JourneyEvent[] = this.answer(now), { chapter } = this;
     this.time += dt;
-    if (this.opening) this.door = Math.min(1, this.door + dt / TUNING.door.opens);
+    if (this.early > 0) { this.early -= dt; if (this.canOpen(now)) events.push(...this.touch(now)); }
+    if (this.opening) this.door = Math.min(1, this.door + dt / (this.fast ? TUNING.door.fast.opens : TUNING.door.opens));
     if (!this.sealed && now.depth > 0.9 && now.backUnseen) { this.sealed = true; events.push({ type: 'sealed' }); }
     if (chapter.unfolds === 0) this.story = Math.min(chapter.plan, this.story + dt);
     else if (this.phase === 'inside') {
@@ -67,7 +74,7 @@ export class Journey {
 
   private cross(to: Chapter): JourneyEvent {
     this.index += 1;
-    Object.assign(this, { phase: 'inside', time: 0, since: 0, story: 0, door: 0, opening: false, asked: false, sealed: false, summoned: false });
+    Object.assign(this, { phase: 'inside', time: 0, since: 0, story: 0, door: 0, opening: false, asked: false, fast: false, early: 0, sealed: false, summoned: false });
     return { type: 'crossed', chapter: to.id };
   }
 }

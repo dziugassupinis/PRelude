@@ -4,6 +4,8 @@ A first-person walk of about 4:30, never more than five minutes, drawn with WebG
 like an art game. Only at the end does it turn out to be about a pull request.
 
 Status: the first part is built and played once: the room, the first door, the complete island and the last room. After that walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a threshold any more.
+After the second walk: the start screen explains every key, the full screen and the sound; the first door says how to open it;
+doors fly open for a runner; and at the end the name turns into "please review my PR".
 
 ## Settled with the user (2026-12-23)
 

@@ -38,7 +38,10 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
     },
     handle(): void { const at = context.currentTime; for (const [later, loud, tone] of [[0, 0.12, 2600], [0.045, 0.06, 3900], [0.21, 0.14, 1700]] as const) puff(at + later, { loud, long: 0.035, tone: around(tone), sharp: 5, echoes: 0.5 }); thump(at + 0.21, 190, 90, 0.12, 0.07, 0, 0.4); },
     /** The door swings, and a breath of the next world comes with it. */
-    swing(): void { const at = context.currentTime + 0.3; creak(at, 1.9, 0.2, 38, 74); puff(at, { loud: 0.11, long: 2.4, rise: 0.9, tone: 260, to: 700, sharp: 0.5, echoes: 0.4 }); thump(at, 48, 38, 0.16, 2.2, 0, 0.6); },
+    swing(fast: boolean): void {
+      // In the storm the wind takes the door out of the hand.
+      if (fast) { const at = context.currentTime + 0.08; creak(at, 0.42, 0.24, 70, 150); puff(at, { loud: 0.3, long: 0.7, rise: 0.16, tone: 340, to: 1500, sharp: 0.5, echoes: 0.4 }); thump(at + 0.55, 88, 40, 0.5, 0.3, -0.3, 0.6); puff(at + 0.55, { loud: 0.2, long: 0.1, tone: 480, sharp: 0.7, side: -0.3, echoes: 0.6 }); return; }
+      const at = context.currentTime + 0.3; creak(at, 1.9, 0.2, 38, 74); puff(at, { loud: 0.11, long: 2.4, rise: 0.9, tone: 260, to: 700, sharp: 0.5, echoes: 0.4 }); thump(at, 48, 38, 0.16, 2.2, 0, 0.6); },
     hear(what: Noise): void {
       const at = context.currentTime;
       if (what.kind === 'shut') { thump(at, 96, 46, 0.42, 0.24, 0, 0.7); puff(at, { loud: 0.16, long: 0.09, tone: 520, sharp: 0.7, echoes: 0.7 }); puff(at + 0.03, { loud: 0.07, long: 0.03, tone: 2300, sharp: 4, echoes: 0.6 }); return; }

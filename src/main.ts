@@ -7,7 +7,6 @@ import { buildScreen } from './adapters/screen/screen.ts';
 import { buildSound } from './adapters/sound/sound.ts';
 import { Steady } from './adapters/time/steady.ts';
 import type { Stage } from './adapters/world/stage.ts';
-import { WORDS } from './content/words.ts';
 
 const asked = new URLSearchParams(location.search), links = linkWriter(location.origin + location.pathname), invitation = readLink(location.hash);
 // A link typed by hand would give away the ending, so the address is scrambled at once.
@@ -28,7 +27,7 @@ async function play(): Promise<void> {
   function react(events: VisitEvent[]): void {
     for (const event of events) {
       if (event.type === 'step') { world.step(journey, body); ears.step(world.ground(journey, body)); continue; }
-      if (event.type === 'revealed') { document.exitPointerLock?.(); screen.stage('revealed'); screen.title('on'); setTimeout(() => { screen.title('pr'); screen.reveal(visit.invitation); }, 2600); continue; }
+      if (event.type === 'revealed') { document.exitPointerLock?.(); screen.stage('revealed'); screen.title('on'); setTimeout(() => { screen.reveal(visit.invitation); }, 2600); continue; }
       world.react(event, journey, body); ears.react(event);
     }
   }
@@ -43,11 +42,13 @@ async function play(): Promise<void> {
     capture();
     if (!bot && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().then(capture).catch(() => undefined);
   }
+  function toggleSound(): void { screen.sound(ears.toggle()); }
+  screen.on.sound = toggleSound;
   function pause(): void { visit.pause(); held.clear(); screen.stage(visit.stage); if (visit.stage === 'paused') ears.rest(true); }
-  addEventListener('keydown', (event) => { if (event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey) { screen.keys(ears.toggle() ? WORDS.soundOn : WORDS.soundOff); return; } if (visit.stage === 'revealed') return; held.add(event.code); if (event.code === 'Space') { event.preventDefault(); if (visit.stage === 'walking') react(visit.touch()); else begin(); } });
+  addEventListener('keydown', (event) => { if (event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey) { toggleSound(); return; } if (visit.stage === 'revealed') return; held.add(event.code); if (event.code === 'KeyE' && visit.stage === 'walking') react(visit.touch()); if (event.code === 'Space') { event.preventDefault(); if (visit.stage === 'walking') react(visit.touch()); else begin(); } });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
-  addEventListener('pointerdown', () => { if (visit.stage === 'walking') { react(visit.touch()); capture(); } else if (visit.stage !== 'revealed') begin(); });
+  addEventListener('pointerdown', (event) => { if (event.target instanceof Element && event.target.closest('button, a')) return; if (visit.stage === 'walking') { react(visit.touch()); capture(); } else if (visit.stage !== 'revealed') begin(); });
   addEventListener('mousemove', (event) => { visit.look(event.movementX, event.movementY); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && performance.now() - begun > 1500) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -66,7 +67,7 @@ async function play(): Promise<void> {
     const real = (now - last) / 1000; last = now;
     if (!paused) advance(Math.min(real, 0.05));
     world.render();
-    screen.reach(journey.canOpen(world.situation(journey, body)));
+    screen.reach(journey.canOpen(world.situation(journey, body)), journey.index === 0 && journey.time > 1.6);
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }

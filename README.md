@@ -8,8 +8,9 @@ in a current Chrome or Edge. The sound starts switched off; M turns it on.
 
 - **Walk**: W A S D or the arrow keys, with Shift to run
 - **Look**: mouse
-- **Open a door**: Space or click
-- **Pause**: Esc
+- **Open a door**: Space, E or click
+- **Sound**: M
+- **Pause, and leave full screen**: Esc
 
 > This file gives the ending away.
 

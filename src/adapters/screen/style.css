@@ -11,20 +11,27 @@ body[data-ready] #spinner { opacity: 0; }
 
 /* The name fills the whole picture. */
 #title { position: absolute; left: 0; right: 0; top: 50%; text-align: center; white-space: nowrap; font-size: 25.5vw; line-height: 0.8; font-weight: 760; font-stretch: 94%; letter-spacing: -0.055em; transform: translateY(-50%); opacity: 0; transition: opacity 0.12s; text-indent: -0.03em; }
-#title span { display: inline-block; transition: opacity 2.2s ease, transform 2.6s cubic-bezier(0.6, 0, 0.1, 1); }
+#title span { display: inline-block; transform-origin: 0 0; }
 body[data-title='on'] #title { opacity: 1; }
 body[data-title='gone'] #title { opacity: 0; transition: opacity 1.6s ease; }
-body[data-title='pr'] #title { opacity: 1; transition: font-size 2.6s cubic-bezier(0.6, 0, 0.1, 1), top 2.6s cubic-bezier(0.6, 0, 0.1, 1); font-size: 21vw; top: 33%; }
-body[data-title='pr'] #elude { opacity: 0; } body[data-title='pr'] #pr { transform: translateX(var(--middle, 0)); }
+body[data-title='pr'] #title { opacity: 1; transition: none; font-size: 21vw; top: 33%; } body[data-title='pr'] #title.sentence { font-size: 9.5vw; top: 36%; word-spacing: 0.06em; }
+.ghost { position: absolute; white-space: nowrap; line-height: 0.8; font-weight: 760; font-stretch: 94%; letter-spacing: -0.055em; text-indent: -0.03em; }
 
-#hint, #keys { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.2s ease; letter-spacing: 0.02em; }
-#hint { bottom: 13vh; font-size: 19px; font-weight: 500; } #keys { bottom: calc(13vh - 34px); font-size: 14px; color: #ffffff9c; white-space: pre; }
+#hint, #keys { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.2s ease; }
+#hint { bottom: calc(5vh + 58px); text-shadow: 0 1px 10px #000000d9; } #hint b { font-size: 30px; font-weight: 640; letter-spacing: -0.01em; } #keys { bottom: 5vh; }
 body[data-hint] #hint, body[data-hint] #keys { opacity: 1; }
+.full { font-size: 16px; color: #ffffffd9; margin-top: 6px; }
+.keys { list-style: none; padding: 0; } .keys, #keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 26px; } .keys li { display: flex; align-items: center; gap: 5px; font-size: 16px; color: #ffffffe6; } kbd + span { margin-left: 4px; }
+kbd { font: 600 14px 'Archivo Variable', system-ui, sans-serif; min-width: 26px; padding: 5px 7px; border: 1px solid #ffffff80; border-radius: 5px; background: #00000059; color: #fff; text-align: center; }
+/* The one thing that is easy to miss, so it is the one thing with a colour. */
+button.sound { display: flex; align-items: center; gap: 5px; margin: 0; padding: 7px 14px 7px 8px; border-radius: 8px; font-size: 16px; background: #ffc27a; color: #1a120b; pointer-events: auto; } button.sound:hover { background: #ffd39f; } button.sound kbd { background: #1a120b; border-color: #1a120b; } button.sound.on { background: #ffffff24; color: #fff; }
+#open, #said { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 17px; font-weight: 560; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 8px #000000b3; } #open { top: calc(50% + 34px); } #said { bottom: 9vh; }
+body[data-reach='teach'][data-stage='walking'] #open { opacity: 1; } body[data-said][data-stage] #said { opacity: 1; } body[data-stage='paused'] #said { opacity: 0 !important; }
 #reach { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #fff; opacity: 0; transform: scale(0.4); transition: opacity 0.35s, transform 0.35s; }
 body[data-reach][data-stage='walking'] #reach { opacity: 0.85; transform: none; }
 
-#pause { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; background: #050506a6; font-size: 19px; } #pause[hidden] { display: none; }
-#pause b { font-size: 54px; font-weight: 700; letter-spacing: -0.03em; } #pause small { font-size: 14px; color: #ffffff9c; }
+#pause { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 14px; justify-items: center; padding: 0 5vw; background: #050506b8; font-size: 21px; } #pause[hidden] { display: none; }
+#pause b { font-size: 54px; font-weight: 700; letter-spacing: -0.03em; } #pause .keys { margin: 14px 0 4px; }
 
 #end { position: absolute; left: 50%; top: 53%; width: min(620px, 88vw); transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 14px; pointer-events: auto; animation: rise 1.8s 2.6s both ease-out; color: #1a120b; } #end[hidden] { display: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
@@ -35,5 +42,5 @@ button:hover, a.button:hover { background: #1f5a3e; } button.quiet { background:
 :focus-visible { outline: 3px solid #1a120b; outline-offset: 3px; }
 #end form { display: grid; gap: 12px; width: 100%; text-align: left; } #end label { display: grid; gap: 6px; font-size: 15px; font-weight: 560; }
 #end input, #end textarea { font: 400 17px 'Archivo Variable', system-ui, sans-serif; padding: 12px 14px; border: 1px solid #1a120b52; border-radius: 3px; background: #fffaf2; color: #1a120b; width: 100%; } #end [role='alert'] { min-height: 1.4em; font-size: 15px; }
-body[data-plain] { overflow: auto; } body[data-plain] #end { animation: none; color: #f3ece2; } body[data-plain] #title { opacity: 1; font-size: 21vw; top: 30%; } body[data-plain] #elude { display: none; } body[data-plain] button.quiet { background: #ffffff1c; color: #fff; } body[data-plain] #spinner { display: none; } body[data-plain] :focus-visible { outline-color: #ffc27a; }
-@media (prefers-reduced-motion: reduce) { #title, #title span, #view { transition-duration: 0.01s !important; } #end { animation-duration: 0.3s; animation-delay: 0.2s; } #spinner { animation-duration: 3s; } }
+body[data-plain] { overflow: auto; } body[data-plain] #end { animation: none; color: #f3ece2; } body[data-plain] #title { top: 30%; } body[data-plain] button.quiet { background: #ffffff1c; color: #fff; } body[data-plain] #spinner { display: none; } body[data-plain] :focus-visible { outline-color: #ffc27a; }
+@media (prefers-reduced-motion: reduce) { #title, #view { transition-duration: 0.01s !important; } #end { animation-duration: 0.3s; animation-delay: 0.2s; } #spinner { animation-duration: 3s; } }

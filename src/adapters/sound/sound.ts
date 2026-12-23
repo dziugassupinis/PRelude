@@ -28,7 +28,7 @@ export function buildDesk(context: BaseAudioContext) {
       toSmall.gain.setTargetAtTime(out ? 0 : 0.5, now, 0.25); toLarge.gain.setTargetAtTime(out ? 0.5 : 0, now, 0.25);
       nature.update(dt, journey, body); music.update(dt, journey);
     },
-    react(event: JourneyEvent): void { if (event.type === 'knocked') events.handle(); if (event.type === 'opening') events.swing(); },
+    react(event: JourneyEvent): void { if (event.type === 'knocked') events.handle(); if (event.type === 'opening') events.swing(event.fast); },
   };
 }
 

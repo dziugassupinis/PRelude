@@ -51,7 +51,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     return one;
   }
 
-  let lensFov = 62, sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, swing = 0, shutting = false, lift = 0, running = 0;
+  let lensFov = 62, sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, swing = 0, shutting = false, opens = TUNING.door.opens as number, lift = 0, running = 0;
   function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; lensFov = camera.aspect > 1.4 ? 62 : 70; camera.fov = lensFov; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
   addEventListener('resize', resize); resize(); host.append(renderer.domElement);
 
@@ -69,12 +69,12 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     situation(journey: Journey, body: Body): Situation {
       const place = current(journey), dx = place.doorAt.x - body.x, dz = place.doorAt.z - body.z, away = Math.hypot(dx, dz), aheadX = -Math.sin(body.yaw), aheadZ = -Math.cos(body.yaw);
       const back = Math.max(0.01, Math.hypot(body.x, body.z)), hidden = Math.atan2(TUNING.door.width, back) + THREE.MathUtils.degToRad(camera.fov * camera.aspect * 0.5);
-      return { progress: place.progress(body.x, body.z), toDoor: away, facesDoor: away < 0.4 || (dx * aheadX + dz * aheadZ) / away > 0.55, past: Math.abs(dx) < 0.7 ? dz : -9, depth: -body.z, backUnseen: Math.acos(Math.max(-1, Math.min(1, -(aheadX * body.x + aheadZ * body.z) / back))) > hidden, nextReady: api.isReady(journey.index + 1) };
+      return { progress: place.progress(body.x, body.z), toDoor: away, facesDoor: away < 0.4 || (dx * aheadX + dz * aheadZ) / away > 0.55, past: Math.abs(dx) < 0.7 ? dz : -9, depth: -body.z, backUnseen: Math.acos(Math.max(-1, Math.min(1, -(aheadX * body.x + aheadZ * body.z) / back))) > hidden, nextReady: api.isReady(journey.index + 1), speed: Math.hypot(body.vx, body.vz) };
     },
     step(journey: Journey, body: Body): void { current(journey).step?.(body, Math.floor(body.stride) % 2 === 0); },
     /** The player stepped into the next world. The body's place is now counted from the new threshold. */
     react(event: JourneyEvent, journey: Journey, body: Body): void {
-      if (event.type === 'opening') { const next = places.get(journey.index + 1)!, now = current(journey); settle(journey.index + 1); next.object.visible = true; if (next.outside) next.outside.visible = false; next.room.layer(11); next.room.u.behind.value = 1; portal.set(p.copy(origins[journey.index]!).add(now.doorAt).clone()); const home = origins[journey.index + 1]!; wisp.jump(home.x, home.y + 1.45, home.z - 3.9); }
+      if (event.type === 'opening') { opens = event.fast ? TUNING.door.fast.opens : TUNING.door.opens; const next = places.get(journey.index + 1)!, now = current(journey); settle(journey.index + 1); next.object.visible = true; if (next.outside) next.outside.visible = false; next.room.layer(11); next.room.u.behind.value = 1; portal.set(p.copy(origins[journey.index]!).add(now.doorAt).clone()); const home = origins[journey.index + 1]!; wisp.jump(home.x, home.y + 1.45, home.z - 3.9); }
       if (event.type === 'crossed') {
         const last = places.get(journey.index - 1)!, now = current(journey);
         body.x -= last.doorAt.x; body.z -= last.doorAt.z;
@@ -93,7 +93,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       place.door?.pose(journey.door);
       // The door behind goes on from where it is: first all the way open, then shut once there is room.
       if (before.length === 0) swing = journey.door;
-      else { const wasOpen = swing > 0; if (body.z < -1.05) shutting = true; swing = shutting ? Math.max(0, swing - dt / 1.3) : Math.min(1, swing + dt / TUNING.door.opens); for (const one of before) one.door?.pose(swing); if (wasOpen && swing === 0) tell({ kind: 'shut' }); }
+      else { const wasOpen = swing > 0; if (body.z < -1.05) shutting = true; swing = shutting ? Math.max(0, swing - dt / 1.3) : Math.min(1, swing + dt / opens); for (const one of before) one.door?.pose(swing); if (wasOpen && swing === 0) tell({ kind: 'shut' }); }
 
       // The camera: eyes at head height that follow the ground, a small sway with each step, a breath in between.
       const speed = Math.hypot(body.vx, body.vz) / TUNING.walk.speed, ground = place.height(body.x, body.z), quiet = options.calm ? 0.25 : 1;

@@ -32,7 +32,7 @@ export function buildDoor(look: DoorLook, options: { alone: boolean }) {
   const finish = (material: THREE.MeshStandardNodeMaterial, albedo, roughness, behind: boolean) => {
     material.colorNode = albedo; material.roughnessNode = roughness; material.envNode = vec3(0); material.lightsNode = lights(look.lamps); material.fog = false;
     material.emissiveNode = look.skylight ? look.skylight.glow({ albedo, roughness, ao: float(1), metal: material.metalnessNode }) : albedo.mul(vec3(0.8, 0.82, 1)).mul(u.fill).mul(normalWorld.y.mul(0.75).add(normalWorld.x.mul(0.45)).add(0.6).max(0.05));
-    if (behind) material.maskNode = look.portal.through(float(1));
+    if (behind) material.maskNode = look.portal.through(float(1), true);
     return material;
   };
   const grain = uv().mul(vec2(0.42, 1)), paint = (behind: boolean) => {

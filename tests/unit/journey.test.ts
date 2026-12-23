@@ -5,7 +5,7 @@ import { Journey, type Situation } from '../../src/core/journey.ts';
 import { TUNING } from '../../src/core/tuning.ts';
 import { look, newBody, roomBounds, step } from '../../src/core/walk.ts';
 
-const far: Situation = { progress: 0, toDoor: 50, facesDoor: false, past: -50, depth: 3, backUnseen: true, nextReady: true }, atDoor: Situation = { ...far, toDoor: 1.5, facesDoor: true, past: -1.5 };
+const far: Situation = { progress: 0, toDoor: 50, facesDoor: false, past: -50, depth: 3, backUnseen: true, nextReady: true, speed: 0 }, atDoor: Situation = { ...far, toDoor: 1.5, facesDoor: true, past: -1.5 };
 const run = (journey: Journey, seconds: number, now: Situation) => { const events = []; for (let t = 0; t < seconds; t += 1 / 60) events.push(...journey.update(1 / 60, now)); return events.map((event) => event.type); };
 
 describe('the journey', () => {
@@ -22,6 +22,22 @@ describe('the journey', () => {
     expect(run(journey, 5, loading)).toEqual([]);
     expect(journey.door).toBe(0);
     expect(run(journey, 1, atDoor)).toEqual(['opening']);
+  });
+
+  it('opens for a runner in time, so nobody has to stop in front of the wave', () => {
+    const journey = new Journey(), speed = TUNING.walk.speed * TUNING.walk.run, { door } = ISLAND, bounds = islandBounds(() => journey.door > TUNING.door.free), body = Object.assign(newBody(), { x: door.x, z: door.z + 14 }); let seconds = 0;
+    Object.assign(journey, { index: 1, phase: 'outside', sealed: true, since: 40, story: 60 });
+    for (; journey.index === 1 && seconds < 9; seconds += 1 / 60) {
+      step(body, { ahead: 1, aside: 0 }, 1 / 60, bounds, TUNING.walk.run); const toDoor = body.z - door.z, now = { ...far, toDoor, facesDoor: true, past: -toDoor, speed: Math.hypot(body.vx, body.vz) };
+      if (toDoor < 6) journey.touch(now); journey.update(1 / 60, now);
+    }
+    expect(journey.index).toBe(2); expect(seconds).toBeLessThan(14 / speed + 0.35);
+  });
+
+  it('remembers a press that came a little too early, but not for long', () => {
+    const soon = new Journey(), late = new Journey(); soon.touch(far); late.touch(far);
+    expect(run(soon, 0.3, far)).toEqual([]); expect(run(soon, 0.3, atDoor)).toEqual(['knocked', 'opening']);
+    expect(run(late, 2, far)).toEqual([]); expect(run(late, 1, atDoor)).toEqual([]);
   });
 
   it('never lets anyone through a door that is still shut', () => {
