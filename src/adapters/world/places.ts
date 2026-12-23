@@ -2,11 +2,12 @@ import type * as THREE from 'three/webgpu';
 import type { ChapterId } from '../../core/chapters.ts';
 import type { Journey } from '../../core/journey.ts';
 import type { Body, Bounds } from '../../core/walk.ts';
+import type { Noise } from '../../ports/ears.ts';
 import type { Door } from './door.ts';
 import type { Room } from './room.ts';
 
 /** What a place may use to show itself. */
-export interface Moment { readonly dt: number; readonly clock: number; readonly journey: Journey; readonly body: Body; readonly camera: THREE.PerspectiveCamera; /** Where this place begins, in the whole walk. */ readonly origin: THREE.Vector3; readonly calm: boolean }
+export interface Moment { readonly dt: number; readonly clock: number; readonly journey: Journey; readonly body: Body; readonly camera: THREE.PerspectiveCamera; /** Where this place begins, in the whole walk. */ readonly origin: THREE.Vector3; readonly calm: boolean; /** Tells the ears what just happened. */ readonly tell: (noise: Noise) => void }
 export interface Mood { /** How far the camera opens up. */ exposure: number; /** Seconds the eye needs to get used to it. */ adapts: number; /** Storm on the lens. */ rain: number; /** 0 film warm, 1 film cold. */ grade: number; /** Metres the light keeps from the player, or a place of its own. */ wisp: THREE.Vector3 | null; hurry: number; shake: number; /** 1 while the light changes at once, such as in lightning. */ sudden: number }
 /** One world of the walk: its first room, whatever is outside, and the door to the next. Place 0,0,0 is the middle of the threshold the player came through. */
 export interface Place {

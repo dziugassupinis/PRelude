@@ -6,7 +6,7 @@ import { TUNING } from '../../../core/tuning.ts';
 import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
 import { model, surface } from '../load.ts';
-import type { Place } from '../places.ts';
+import type { Moment, Place } from '../places.ts';
 import { release } from '../release.ts';
 import { buildRoom } from '../room.ts';
 import { buildSkylight } from '../skylight.ts';
@@ -60,14 +60,17 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   const mass = 1 / (sunAt.y + 0.506 * (Math.asin(sunAt.y) * 180 / Math.PI + 6.08) ** -1.636);
   SUN.setRGB(...[5.802, 13.558, 33.1].map((ray, i) => Math.exp(-(ray * 8 + 5.2 * 1.2 + [0.65, 1.881, 0.085][i]! * 15) * 1e-3 * mass)) as [number, number, number]);
   const surfaceAt = (x: number, z: number): number => { const y = groundAt(x, z); if (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1) return 0; if (landed.has('far') && Math.abs(x) < half && z <= -length && z > -length - height) return Math.max(y, 0.0) ; return y; };
-  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0;
+  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false;
+  /** Lightning, and the thunder that follows it to where the player stands. */
+  const strike = ({ body, tell }: Moment, x: number, y: number, z: number, size: number) => { weather.strike(x, y, z, size); const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz); tell({ kind: 'thunder', far, side: (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far, size }); };
 
   return {
     id: 'island', object, room, outside, lights: [air.sun, air.sun.target, air.flash, air.flash.target], door, doorAt,
     ground: (x, z) => (Math.abs(x) < half && z > -length - (landed.has('far') ? height : 0) && z < 0 ? 'wood' : groundAt(x, z) < ISLAND.sea + 0.2 ? 'wet sand' : 'sand'),
     bounds: (journey) => (journey.phase === 'outside' ? islandBounds(() => journey.door > 0.45, doorAt) : roomBounds(() => false)),
     height: surfaceAt, progress: (_, z) => islandProgress(z),
-    update({ dt, journey, body, camera, origin, calm }, mood) {
+    update(moment, mood) {
+      const { dt, journey, body, camera, origin, calm, tell } = moment;
       const { story, since, phase } = journey, now = islandWeather(story), opened = phase !== 'inside', { u } = air;
       u.clock.value += dt; (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, dt * 0.25);
       Object.assign(skylight.u.storm, { value: now.storm }); skylight.u.cover.value = mix(0.56, 1, smooth(8, 32, story)); skylight.u.haze.value = mix(0.0011, 0.0024, now.storm);
@@ -77,8 +80,9 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       if (opened) {
         // Only now, because until then that wall may still be the one with the doorway.
         if (!roofPivot.parent) { roofPivot.position.set(0, height, 0); slabs.backShut.add(roofPivot); slabs.roof.position.set(0, 0, 0); roofPivot.add(slabs.roof); }
+        if (!trembled) { trembled = true; tell({ kind: 'tremble' }); }
         const crack = smooth(0.2, 1.4, since), tremble = calm ? 0 : Math.sin(since * 63) * 0.0016 * crack * (1 - smooth(1.4, 1.6, since));
-        const angle = (name: keyof typeof FALLS) => { const t = (since - FALLS[name]) / FALL; if (t >= 1 && !landed.has(name)) { landed.add(name); shake = Math.max(shake, 1); weather.puff(({ far: 0, right: 1, left: 2, back: 3 } as const)[name]); } return crack * 0.012 + tremble + fall(t) * (Math.PI / 2 - 0.012 + ({ far: 0.02, right: 0.015, left: 0.02, back: -0.05 } as const)[name]); };
+        const angle = (name: keyof typeof FALLS) => { const t = (since - FALLS[name]) / FALL; if (t >= 1 && !landed.has(name)) { landed.add(name); shake = Math.max(shake, 1); tell({ kind: 'wall', side: ({ far: 0, right: 0.8, left: -0.8, back: 0 } as const)[name], heavy: name === 'back' ? 1.15 : 0.9 }); weather.puff(({ far: 0, right: 1, left: 2, back: 3 } as const)[name]); } return crack * 0.012 + tremble + fall(t) * (Math.PI / 2 - 0.012 + ({ far: 0.02, right: 0.015, left: 0.02, back: -0.05 } as const)[name]); };
         slabs.far.rotation.x = -angle('far'); slabs.right.rotation.z = -angle('right'); slabs.left.rotation.z = angle('left'); const back = angle('back'); slabs.backShut.rotation.x = back;
         roofPivot.rotation.x = back * 1.02 - 0.012;
         room.u.open.value = smooth(1.2, 2.4, since); gone += dt;
@@ -91,8 +95,8 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       const step = 68 / 3072 * 8; air.sun.target.position.set(Math.round((origin.x + body.x - Math.sin(body.yaw) * 14) / step) * step, origin.y, Math.round((origin.z + body.z - Math.cos(body.yaw) * 14) / step) * step); air.sun.position.copy(air.sun.target.position).addScaledVector(sunAt, 130);
 
       // Lightning, on time. After the story it goes on by itself.
-      while (nextStrike < STRIKES.length && story > STRIKES[nextStrike]![0]) { const [, x, z, size] = STRIKES[nextStrike]!, wreck = x === ISLAND.ship.x; weather.strike(x, wreck ? 21 : now.sea, z, size); if (size > 1) shake = Math.max(shake, 0.5); nextStrike += 1; struck = 0; }
-      struck += dt; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; weather.strike(Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
+      while (nextStrike < STRIKES.length && story > STRIKES[nextStrike]![0]) { const [, x, z, size] = STRIKES[nextStrike]!, wreck = x === ISLAND.ship.x; strike(moment, x, wreck ? 21 : now.sea, z, size); if (size > 1) shake = Math.max(shake, 0.5); nextStrike += 1; struck = 0; }
+      struck += dt; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; strike(moment, Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
       weather.update(dt, now, calm);
       sea.update(camera.position.clone().sub(origin), now.wave, mix(-430, -218, smooth(36, 66, story)));
       dome.update(camera.position);

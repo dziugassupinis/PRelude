@@ -8,6 +8,7 @@ import type { Body, Bounds } from '../../core/walk.ts';
 import { bakeBounce } from './bounce.ts';
 import { buildLens } from './lens.ts';
 import { surface } from './load.ts';
+import type { Noise } from '../../ports/ears.ts';
 import type { Mood, Moment, Place } from './places.ts';
 import { buildFirst, buildLast } from './plain.ts';
 import { buildPortal } from './portal.ts';
@@ -56,11 +57,14 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
 
   const mood: Mood = { exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
   const current = (journey: Journey) => places.get(journey.index)!;
+  let noises: Noise[] = []; const tell = (noise: Noise) => { noises.push(noise); };
   const api = {
     renderer, scene, camera, lens, wisp, portal, places, origins, mood,
     canvas: renderer.domElement,
     fetchPlace, bounds: (journey: Journey): Bounds => current(journey).bounds(journey),
     pace: 1,
+    /** What could be heard since the last call. */
+    heard(): Noise[] { const all = noises; noises = []; return all; },
     isReady: (index: number) => places.has(index),
     ground(journey: Journey, body: Body): string { const { ground } = current(journey); return typeof ground === 'function' ? ground(body.x, body.z) : ground; },
     situation(journey: Journey, body: Body): Situation {
@@ -83,10 +87,10 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     },
     update(dt: number, journey: Journey, body: Body): void {
       clock += dt;
-      const place = current(journey), origin = settle(journey.index), now: Moment = { dt, clock, journey, body, camera, origin, calm: options.calm };
+      const place = current(journey), origin = settle(journey.index), now: Moment = { dt, clock, journey, body, camera, origin, calm: options.calm, tell };
       place.object.visible = true;
       place.door?.pose(journey.door);
-      if (before.length) { shutting = Math.max(0, shutting - dt / 1.3 * (body.z < -1.05 || shutting < 1 ? 1 : 0)); for (const one of before) one.door?.pose(shutting); }
+      if (before.length) { const wasOpen = shutting > 0; shutting = Math.max(0, shutting - dt / 1.3 * (body.z < -1.05 || shutting < 1 ? 1 : 0)); for (const one of before) one.door?.pose(shutting); if (wasOpen && shutting === 0) tell({ kind: 'shut' }); }
 
       // The camera: eyes at head height that follow the ground, a small sway with each step, a breath in between.
       const speed = Math.hypot(body.vx, body.vz) / TUNING.walk.speed, ground = place.height(body.x, body.z), quiet = options.calm ? 0.25 : 1;
@@ -129,7 +133,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       for (let index = 0; index < CHAPTERS.length; index++) settle(index);
       const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
       const showAll = () => scene.traverse((one) => { if (!one.visible) { hidden.push(one); one.visible = true; } if (one.frustumCulled) { culled.push(one); one.frustumCulled = false; } });
-      const now: Moment = { dt: 1 / 60, clock, journey, body, camera, origin: origins[0]!, calm: options.calm };
+      const now: Moment = { dt: 1 / 60, clock, journey, body, camera, origin: origins[0]!, calm: options.calm, tell: () => undefined };
       for (const place of places.values()) { place.prepare?.(renderer, now); await breath(); }
       showAll();
       await lens.picture.compileAsync(renderer); await breath();

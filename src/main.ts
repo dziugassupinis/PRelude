@@ -4,8 +4,10 @@ import { botStep } from './core/bot.ts';
 import { CHAPTERS } from './core/chapters.ts';
 import { linkWriter, readLink } from './adapters/links/invitation-link.ts';
 import { buildScreen } from './adapters/screen/screen.ts';
+import { buildSound } from './adapters/sound/sound.ts';
 import { Steady } from './adapters/time/steady.ts';
 import type { Stage } from './adapters/world/stage.ts';
+import { WORDS } from './content/words.ts';
 
 const asked = new URLSearchParams(location.search), links = linkWriter(location.origin + location.pathname), invitation = readLink(location.hash);
 // A link typed by hand would give away the ending, so the address is scrambled at once.
@@ -16,24 +18,24 @@ const FRAME = 1000 / 60;
 async function play(): Promise<void> {
   const { buildStage } = await import('./adapters/world/stage.ts');
   const world: Stage = await buildStage(document.getElementById('view')!, { calm, sharpest: Number(asked.get('sharp') ?? 1.5), onLost: () => location.reload() });
-  const visit = new Visit(invitation, world), { journey, body } = visit, held = new Set<string>(), steady = new Steady(); let bot = asked.has('auto');
+  const visit = new Visit(invitation, world), { journey, body } = visit, held = new Set<string>(), steady = new Steady(), ears = buildSound(); let bot = asked.has('auto');
   const axis = (more: string[], less: string[]) => Number(more.some((key) => held.has(key))) - Number(less.some((key) => held.has(key)));
   let last = performance.now(), due = last, frames = 0, counted = last;
 
   function react(events: VisitEvent[]): void {
     for (const event of events) {
-      if (event.type === 'step') { world.step(journey, body); continue; }
+      if (event.type === 'step') { world.step(journey, body); ears.step(world.ground(journey, body)); continue; }
       if (event.type === 'revealed') { document.exitPointerLock?.(); screen.stage('revealed'); screen.title('on'); setTimeout(() => { screen.title('pr'); screen.reveal(visit.invitation); }, 2600); continue; }
-      world.react(event, journey, body);
+      world.react(event, journey, body); ears.react(event);
     }
   }
   function begin(): void {
     if (visit.stage === 'title') { visit.start(); screen.title('gone'); screen.hint(false); if (!document.fullscreenElement && !bot) void document.documentElement.requestFullscreen?.().catch(() => undefined); }
-    visit.resume(); screen.stage(visit.stage);
+    visit.resume(); screen.stage(visit.stage); ears.rest(false);
     if (!bot && visit.stage === 'walking') void Promise.resolve(world.canvas.requestPointerLock()).catch(() => undefined);
   }
-  function pause(): void { visit.pause(); held.clear(); screen.stage(visit.stage); }
-  addEventListener('keydown', (event) => { if (event.repeat || visit.stage === 'revealed') return; held.add(event.code); if (event.code === 'Space') { event.preventDefault(); if (visit.stage === 'walking') react(visit.touch()); else begin(); } });
+  function pause(): void { visit.pause(); held.clear(); screen.stage(visit.stage); if (visit.stage === 'paused') ears.rest(true); }
+  addEventListener('keydown', (event) => { if (event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey) { screen.keys(ears.toggle() ? WORDS.soundOn : WORDS.soundOff); return; } if (visit.stage === 'revealed') return; held.add(event.code); if (event.code === 'Space') { event.preventDefault(); if (visit.stage === 'walking') react(visit.touch()); else begin(); } });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
   addEventListener('pointerdown', () => { if (visit.stage === 'walking' && (document.pointerLockElement || bot)) react(visit.touch()); else if (visit.stage !== 'revealed') begin(); });
@@ -44,6 +46,8 @@ async function play(): Promise<void> {
   function advance(dt: number): void {
     if (bot && visit.stage === 'walking') { const { wish, touch: hand } = botStep(body, journey, dt); react(visit.update(dt, wish)); if (hand) react(visit.touch()); } else react(visit.update(dt, { ahead: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), aside: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) }));
     world.update(dt, journey, body);
+    for (const noise of world.heard()) ears.hear(noise);
+    ears.update(dt, journey, body);
   }
   function frame(now: number): void {
     requestAnimationFrame(frame);
@@ -58,7 +62,7 @@ async function play(): Promise<void> {
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
   let paused = false;
-  Object.assign(window, { game: { visit, world, screen, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
+  Object.assign(window, { game: { visit, world, screen, ears, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
     const index = CHAPTERS.findIndex(({ id }) => id === chapter); await Promise.resolve();
     visit.start(); screen.title('gone'); screen.hint(false);
     for (const [i, place] of world.places) if (i < index) { place.object.visible = false; if (!world.origins[i]) world.origins[i] = world.origins[i - 1]!.clone(); }

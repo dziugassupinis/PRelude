@@ -1,0 +1,18 @@
+import type { Journey, JourneyEvent } from '../core/journey.ts';
+import type { Body } from '../core/walk.ts';
+
+/** Something in the world that makes a sound. `side` goes from -1 on the left to 1 on the right. */
+export type Noise =
+  | { kind: 'thunder'; /** Metres away. Sound needs its time. */ far: number; side: number; /** 1 is a normal strike. */ size: number }
+  | { kind: 'tremble' } | { kind: 'wall'; side: number; heavy: number } | { kind: 'shut' };
+
+/** Everything that can be heard. Silent until the player asks for it. */
+export interface Ears {
+  readonly on: boolean;
+  toggle(): boolean;
+  update(dt: number, journey: Journey, body: Body): void;
+  react(event: JourneyEvent): void;
+  step(ground: string): void;
+  hear(noise: Noise): void;
+  /** Esc stops the world, and its sound. */ rest(on: boolean): void;
+}
