@@ -51,8 +51,8 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     return one;
   }
 
-  let sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, shutting = 0, lift = 0;
-  function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect > 1.4 ? 62 : 70; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
+  let lensFov = 62, sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, swing = 0, shutting = false, lift = 0, running = 0;
+  function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; lensFov = camera.aspect > 1.4 ? 62 : 70; camera.fov = lensFov; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
   addEventListener('resize', resize); resize(); host.append(renderer.domElement);
 
   const mood: Mood = { exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
@@ -62,7 +62,6 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     renderer, scene, camera, lens, wisp, portal, places, origins, mood,
     canvas: renderer.domElement,
     fetchPlace, bounds: (journey: Journey): Bounds => current(journey).bounds(journey),
-    pace: 1,
     /** What could be heard since the last call. */
     heard(): Noise[] { const all = noises; noises = []; return all; },
     isReady: (index: number) => places.has(index),
@@ -78,8 +77,10 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       if (event.type === 'opening') { const next = places.get(journey.index + 1)!, now = current(journey); settle(journey.index + 1); next.object.visible = true; if (next.outside) next.outside.visible = false; next.room.layer(11); next.room.u.behind.value = 1; portal.set(p.copy(origins[journey.index]!).add(now.doorAt).clone()); const home = origins[journey.index + 1]!; wisp.jump(home.x, home.y + 1.45, home.z - 3.9); }
       if (event.type === 'crossed') {
         const last = places.get(journey.index - 1)!, now = current(journey);
-        body.x -= last.doorAt.x; body.z -= last.doorAt.z; lift = 0;
-        portal.set(null); now.room.layer(0); now.room.u.behind.value = 0; now.room.slabs.backOpen.visible = true; now.room.slabs.backShut.visible = false; before.push(last); shutting = 1;
+        body.x -= last.doorAt.x; body.z -= last.doorAt.z;
+        // The eye stays at the height it had, and settles from there.
+        lift += origins[journey.index - 1]!.y - origins[journey.index]!.y;
+        portal.set(null); now.room.layer(0); now.room.u.behind.value = 0; now.room.slabs.backOpen.visible = true; now.room.slabs.backShut.visible = false; before.push(last); shutting = false;
       }
       if (event.type === 'sealed') { const { slabs } = current(journey).room; slabs.backOpen.visible = false; slabs.backShut.visible = true; for (const one of before.splice(0)) { one.object.visible = false; setTimeout(() => one.dispose(), 1500); } }
       if (event.type === 'summoned') current(journey).summon?.(body);
@@ -90,11 +91,15 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       const place = current(journey), origin = settle(journey.index), now: Moment = { dt, clock, journey, body, camera, origin, calm: options.calm, tell };
       place.object.visible = true;
       place.door?.pose(journey.door);
-      if (before.length) { const wasOpen = shutting > 0; shutting = Math.max(0, shutting - dt / 1.3 * (body.z < -1.05 || shutting < 1 ? 1 : 0)); for (const one of before) one.door?.pose(shutting); if (wasOpen && shutting === 0) tell({ kind: 'shut' }); }
+      // The door behind goes on from where it is: first all the way open, then shut once there is room.
+      if (before.length === 0) swing = journey.door;
+      else { const wasOpen = swing > 0; if (body.z < -1.05) shutting = true; swing = shutting ? Math.max(0, swing - dt / 1.3) : Math.min(1, swing + dt / TUNING.door.opens); for (const one of before) one.door?.pose(swing); if (wasOpen && swing === 0) tell({ kind: 'shut' }); }
 
       // The camera: eyes at head height that follow the ground, a small sway with each step, a breath in between.
       const speed = Math.hypot(body.vx, body.vz) / TUNING.walk.speed, ground = place.height(body.x, body.z), quiet = options.calm ? 0.25 : 1;
-      lift += (ground - lift) * (1 - Math.exp(-dt * 9)); bob += (Math.min(1, speed) - bob) * (1 - Math.exp(-dt * 5)); breathing += dt * 1.35;
+      lift += (ground - lift) * (1 - Math.exp(-dt * 9)); bob += (Math.min(1.5, speed) - bob) * (1 - Math.exp(-dt * 5));
+      // Running widens the view a little, the way one stops seeing the edges.
+      const wide = options.calm ? 0 : Math.max(0, Math.min(1, (speed - 1.05) / 0.5)); running += (wide - running) * (1 - Math.exp(-dt * 2.2)); const fov = lensFov + running * 5; if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); } breathing += dt * 1.35;
       const foot = body.stride * Math.PI, up = Math.abs(Math.sin(foot)) * 0.032 * bob * quiet + Math.sin(breathing) * 0.0045 * quiet, side = Math.sin(foot) * 0.018 * bob * quiet;
       const jolt = mood.shake * (options.calm ? 0.15 : 1), sx = (Math.sin(clock * 41) + Math.sin(clock * 27.3)) * 0.5 * jolt, sy = (Math.sin(clock * 37.7) + Math.sin(clock * 23.1)) * 0.5 * jolt;
       sway += ((body.vx * Math.cos(body.yaw) - body.vz * Math.sin(body.yaw)) * -0.0045 * quiet - sway) * (1 - Math.exp(-dt * 4));

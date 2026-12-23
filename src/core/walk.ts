@@ -1,7 +1,7 @@
 import { TUNING } from './tuning.ts';
 
 export interface Body { x: number; z: number; yaw: number; pitch: number; vx: number; vz: number; /** Steps taken, as a running number. */ stride: number }
-export interface Wish { /** -1 back, 1 ahead. */ readonly ahead: number; /** -1 left, 1 right. */ readonly aside: number }
+export interface Wish { /** -1 back, 1 ahead. */ readonly ahead: number; /** -1 left, 1 right. */ readonly aside: number; readonly run?: boolean }
 /** Where someone may stand: takes a place and gives the nearest allowed one. */
 export type Bounds = (x: number, z: number) => readonly [number, number];
 export const newBody = (): Body => ({ x: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, stride: 0 });
@@ -12,18 +12,25 @@ export function look(body: Body, right: number, down: number): void {
   body.pitch = Math.max(-TUNING.look.up, Math.min(TUNING.look.up, body.pitch - down * TUNING.look.perPixel));
 }
 
-/** Moves the body and says whether a foot came down. `pace` slows the walk where it should feel heavy. */
+/** Someone may already stand outside the bounds, for example right after a doorway. Then they are eased back in, never thrown. */
+function eased(from: number, wanted: number, allowed: number, dt: number): number {
+  const own = wanted - from, much = allowed - from, most = Math.sign(own) === Math.sign(much) ? Math.max(Math.abs(own), TUNING.walk.push * dt) : TUNING.walk.push * dt;
+  return from + Math.max(-most, Math.min(most, much));
+}
+
+/** Moves the body and says whether a foot came down. `pace` is 1 for a walk and more for a run. */
 export function step(body: Body, wish: Wish, dt: number, bounds: Bounds, pace = 1): boolean {
   const size = Math.hypot(wish.ahead, wish.aside), scale = size > 1 ? 1 / size : 1, { speed, quickens, stride } = TUNING.walk;
   const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw), ahead = wish.ahead * scale, aside = wish.aside * scale * 0.85;
   const wantX = (-sin * ahead + cos * aside) * speed * pace, wantZ = (-cos * ahead - sin * aside) * speed * pace, ease = 1 - Math.exp(-dt * quickens);
   body.vx += (wantX - body.vx) * ease; body.vz += (wantZ - body.vz) * ease;
-  const [x, z] = bounds(body.x + body.vx * dt, body.z + body.vz * dt), moved = Math.hypot(x - body.x, z - body.z);
+  const toX = body.x + body.vx * dt, toZ = body.z + body.vz * dt, [inX, inZ] = bounds(toX, toZ), x = eased(body.x, toX, inX, dt), z = eased(body.z, toZ, inZ, dt), moved = Math.hypot(x - body.x, z - body.z);
   // Speed into a wall is lost, along it stays.
   if (dt > 0) { body.vx = (x - body.x) / dt; body.vz = (z - body.z) / dt; }
   body.x = x; body.z = z;
   const before = Math.floor(body.stride);
-  body.stride += moved / stride;
+  // Whoever runs takes longer steps, not just faster ones.
+  body.stride += moved / (stride * Math.max(0.6, moved / Math.max(dt, 1e-6) / speed) ** 0.7);
   return Math.floor(body.stride) > before;
 }
 

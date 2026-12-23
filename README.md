@@ -6,7 +6,7 @@ At the end there is something to do.
 Send someone a link and say nothing more than "take a five-minute walk". Best in full screen, on a computer,
 in a current Chrome or Edge. The sound starts switched off; M turns it on.
 
-- **Walk**: W A S D or the arrow keys
+- **Walk**: W A S D or the arrow keys, with Shift to run
 - **Look**: mouse
 - **Open a door**: Space or click
 - **Pause**: Esc

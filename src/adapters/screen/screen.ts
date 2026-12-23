@@ -39,7 +39,7 @@ export function buildScreen(links: LinkWriter) {
     ready(): void { dataset.ready = ''; },
     /** The huge name: on, fading, or down to its first two letters. */
     title(state: 'on' | 'gone' | 'pr'): void {
-      if (state === 'pr') { const all = get('title').getBoundingClientRect(), pr = get('pr').getBoundingClientRect(); get('title').style.setProperty('--middle', `${((all.left + all.width / 2) - (pr.left + pr.width / 2)) * (21 / 25.5)}px`); }
+      if (state === 'pr') { const all = get('title').getBoundingClientRect(), pr = get('pr').getBoundingClientRect(); get('title').style.setProperty('--middle', `${((all.left + all.width / 2) - (pr.left + pr.width / 2)) * (21 / 25.5) / innerWidth * 100}vw`); }
       dataset.title = state;
     },
     hint(on: boolean): void { if (on) dataset.hint = ''; else delete dataset.hint; },

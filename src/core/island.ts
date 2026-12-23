@@ -46,5 +46,7 @@ export interface IslandWeather {
 /** The directed weather: every value follows the story, which runs from 0 to 64 seconds. */
 export function islandWeather(story: number): IslandWeather {
   const storm = smooth(12, 38, story);
-  return { sea: mix(ISLAND.sea, ISLAND.low, smooth(19, 35, story)), storm, rain: smooth(24, 38, story), wind: mix(3.5, 24, smooth(10, 42, story)), wave: smooth(36, 64, story), thunder: smooth(26, 30, story) };
+  return { sea: mix(ISLAND.sea, ISLAND.low, smooth(12.5, 32, story)), storm, rain: smooth(24, 38, story), wind: mix(3.5, 24, smooth(10, 42, story)), wave: smooth(36, 64, story), thunder: smooth(26, 30, story) };
 }
+/** 0 while there is time, 1 when everyone would run: as soon as the wave stands over the horizon. */
+export const islandHurry = (story: number): number => smooth(0.12, 0.4, islandWeather(story).wave);

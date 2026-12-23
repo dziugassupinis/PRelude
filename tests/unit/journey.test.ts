@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../../src/core/chapters.ts';
-import { ISLAND, groundAt, islandBounds, islandProgress, islandWeather, pathX } from '../../src/core/island.ts';
+import { ISLAND, groundAt, islandBounds, islandHurry, islandProgress, islandWeather, pathX } from '../../src/core/island.ts';
 import { Journey, type Situation } from '../../src/core/journey.ts';
 import { TUNING } from '../../src/core/tuning.ts';
 import { look, newBody, roomBounds, step } from '../../src/core/walk.ts';
@@ -80,14 +80,34 @@ describe('the island', () => {
     expect(groundAt(x, z)).toBeLessThan(islandWeather(0).sea - 3);
     expect(groundAt(x, z)).toBeGreaterThan(islandWeather(36).sea + 0.5);
   });
-  it('keeps even a runner dry', () => {
+  it.each([['a walker', false], ['someone who runs all the way', true]])('keeps %s dry, and shows them the whole wave', (_, run) => {
     const journey = new Journey(), body = newBody(); body.z = -3.2;
     Object.assign(journey, { index: 1, phase: 'unfolding' });
     for (let t = 0; t < 120 && islandProgress(body.z) < 0.99; t += 1 / 60) {
-      if (journey.phase === 'outside') step(body, { ahead: 1, aside: 0 }, 1 / 60, islandBounds(() => false));
+      if (journey.since > 3) step(body, { ahead: 1, aside: 0 }, 1 / 60, islandBounds(() => false), run ? TUNING.walk.run : 1 + (TUNING.walk.run - 1) * islandHurry(journey.story));
       journey.update(1 / 60, { ...far, progress: islandProgress(body.z) });
-      expect(islandWeather(journey.story).sea, `at ${body.z.toFixed(0)}`).toBeLessThan(groundAt(body.x, body.z));
+      expect(islandWeather(journey.story).sea, `at ${body.z.toFixed(0)}`).toBeLessThan(groundAt(body.x, body.z) - 0.1);
     }
+    expect(islandWeather(journey.story).wave).toBeGreaterThan(0.9);
     expect(islandProgress(body.z)).toBeGreaterThan(0.98);
+  });
+});
+
+describe('a body', () => {
+  it('is eased through a doorway and never thrown', () => {
+    const body = Object.assign(newBody(), { x: 0.4, z: -0.05, vz: -TUNING.walk.speed }), bounds = roomBounds(() => false); let last = body.z;
+    for (let i = 0; i < 60; i++) { step(body, { ahead: 1, aside: 0 }, 1 / 60, bounds); expect(last - body.z).toBeLessThan(TUNING.walk.speed / 60 + 0.001); last = body.z; }
+    expect(body.z).toBeLessThan(-TUNING.walk.radius);
+  });
+
+  it('is eased back in when it turns around in the doorway', () => {
+    const body = Object.assign(newBody(), { z: -0.05 }), bounds = roomBounds(() => false);
+    for (let i = 0; i < 30; i++) { const before = body.z; step(body, { ahead: -1, aside: 0 }, 1 / 60, bounds); expect(Math.abs(before - body.z)).toBeLessThan(0.06); }
+    expect(body.z).toBeCloseTo(-TUNING.walk.radius, 1);
+  });
+
+  it('takes longer steps when it runs', () => {
+    const steps = (pace: number) => { const body = newBody(); for (let i = 0; i < 300; i++) step(body, { ahead: 1, aside: 0 }, 1 / 60, (x, z) => [x, z], pace); return -body.z / body.stride; };
+    expect(steps(TUNING.walk.run)).toBeGreaterThan(steps(1) * 1.2);
   });
 });

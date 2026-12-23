@@ -53,7 +53,7 @@ async function play(): Promise<void> {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function advance(dt: number): void {
-    if (bot && visit.stage === 'walking') { const { wish, touch: hand } = botStep(body, journey, dt); react(visit.update(dt, wish)); if (hand) react(visit.touch()); } else react(visit.update(dt, { ahead: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), aside: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) }));
+    if (bot && visit.stage === 'walking') { const { wish, touch: hand } = botStep(body, journey, dt); react(visit.update(dt, wish)); if (hand) react(visit.touch()); } else react(visit.update(dt, { ahead: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), aside: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), run: held.has('ShiftLeft') || held.has('ShiftRight') }));
     world.update(dt, journey, body);
     for (const noise of world.heard()) ears.hear(noise);
     ears.update(dt, journey, body);
@@ -71,7 +71,7 @@ async function play(): Promise<void> {
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
   let paused = false;
-  Object.assign(window, { game: { visit, world, screen, ears, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
+  Object.assign(window, { game: { visit, world, screen, ears, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, press: (key: string, down: boolean) => { if (down) held.add(key); else held.delete(key); }, touch: () => { react(visit.touch()); }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
     const index = CHAPTERS.findIndex(({ id }) => id === chapter); await Promise.resolve();
     visit.start(); screen.title('gone'); screen.hint(false);
     for (const [i, place] of world.places) if (i < index) { place.object.visible = false; if (!world.origins[i]) world.origins[i] = world.origins[i - 1]!.clone(); }

@@ -58,10 +58,10 @@ export class Journey {
       this.since += dt;
       if (this.phase === 'unfolding' && this.since >= chapter.unfolds) { this.phase = 'outside'; events.push({ type: 'outside', chapter: chapter.id }); }
       const ahead = now.progress * chapter.plan - this.story;
-      this.story = Math.min(chapter.plan, this.story + dt * Math.min(TUNING.catchUp, 1 + Math.max(0, ahead) * 0.35));
+      this.story = Math.min(chapter.plan, this.story + dt * Math.min(TUNING.catchUp, 1 + Math.max(0, ahead) * 0.6));
       if (this.phase === 'outside' && !this.summoned && !this.opening && this.time > chapter.limit && now.toDoor > TUNING.door.reach * 2) { this.summoned = true; this.story = chapter.plan; events.push({ type: 'summoned' }); }
     }
-    if (this.door > 0.45 && now.past > 0.05 && this.next) events.push(this.cross(this.next));
+    if (this.door > TUNING.door.free && now.past > 0.05 && this.next) events.push(this.cross(this.next));
     return events;
   }
 

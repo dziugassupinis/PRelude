@@ -1,5 +1,5 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
-/** The red door. It stands in a wall or all by itself, and opens away from the player. */
+/** The dark green door. It stands in a wall or all by itself, and opens away from the player. */
 import * as THREE from 'three/webgpu';
 import { texture, uniform, uv, vec2, vec3, float, normalMap, lights, mix, smoothstep, positionLocal, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -38,13 +38,13 @@ export function buildDoor(look: DoorLook, options: { alone: boolean }) {
   const grain = uv().mul(vec2(0.42, 1)), paint = (behind: boolean) => {
     const material = new THREE.MeshStandardNodeMaterial(), arh = texture(look.wood.arh, grain.yx), worn = smoothstep(0.5, 0.86, arh.b.add(smoothstep(0.35, 0, positionLocal.y.add(H / 2)).mul(0.16)));
     material.normalNode = normalMap(texture(look.wood.normal, grain.yx), vec2(0.4));
-    return finish(material, mix(vec3(0.52, 0.03, 0.022), vec3(0.3, 0.018, 0.014), worn), mix(float(0.3), float(0.5), arh.g), behind);
+    return finish(material, mix(vec3(0.022, 0.165, 0.09), vec3(0.013, 0.092, 0.052), worn), mix(float(0.3), float(0.5), arh.g), behind);
   };
-  const red = paint(true), trim = paint(false), brass = finish(Object.assign(new THREE.MeshStandardNodeMaterial(), { metalnessNode: float(1) }), vec3(0.72, 0.48, 0.2), float(0.27), true);
+  const leafPaint = paint(true), trim = paint(false), brass = finish(Object.assign(new THREE.MeshStandardNodeMaterial(), { metalnessNode: float(1) }), vec3(0.72, 0.48, 0.2), float(0.27), true);
 
   const w = W - 0.008, h = H - GAP - 0.004, front = face(w, h, 1).translate(0, 0, DEEP / 2), rear = face(w, h, -1).translate(0, 0, -DEEP / 2);
   const rim = [new THREE.BoxGeometry(0.002, h, DEEP).translate(-w / 2, 0, 0), new THREE.BoxGeometry(0.002, h, DEEP).translate(w / 2, 0, 0), new THREE.BoxGeometry(w, 0.002, DEEP).translate(0, h / 2, 0), new THREE.BoxGeometry(w, 0.002, DEEP).translate(0, -h / 2, 0)];
-  const wood = new THREE.Mesh(mergeGeometries([front, rear, ...rim])!, red);
+  const wood = new THREE.Mesh(mergeGeometries([front, rear, ...rim])!, leafPaint);
   const knob = (sign: number) => [new THREE.CylinderGeometry(0.026, 0.026, 0.008, 32).rotateX(Math.PI / 2).translate(0, 0, sign * (DEEP / 2 + 0.004)), new THREE.CylinderGeometry(0.0095, 0.0095, 0.05, 20).rotateX(Math.PI / 2).translate(0, 0, sign * (DEEP / 2 + 0.028)), new THREE.CapsuleGeometry(0.0095, 0.105, 8, 20).rotateZ(Math.PI / 2).translate(-0.052, 0, sign * (DEEP / 2 + 0.052))];
   const lever = new THREE.Mesh(mergeGeometries([...knob(1), ...knob(-1)])!, brass);
   lever.position.set(w / 2 - 0.062, 1.02 - h / 2, 0);

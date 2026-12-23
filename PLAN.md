@@ -3,7 +3,7 @@
 A first-person walk of about 4:30, never more than five minutes, drawn with WebGPU. It looks
 like an art game. Only at the end does it turn out to be about a pull request.
 
-Status: the first part is built and waits for its first player: the room, the first door, the complete island and the last room.
+Status: the first part is built and played once: the room, the first door, the complete island and the last room. After that walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a threshold any more.
 
 ## Settled with the user (2026-12-23)
 
@@ -11,7 +11,7 @@ Status: the first part is built and waits for its first player: the room, the fi
   the last door. Nobody is told before the end.
 - **Rooms that come apart.** Every door leads into a small, plain room. Then it opens up around
   the player, differently each time. Doors vanish behind the player while they look ahead.
-- **Walking:** WASD or arrow keys, mouse to look, no automatic turning. No jumping, falling or
+- **Walking:** WASD or arrow keys, Shift to run (under the wave the player runs without it), mouse to look, no automatic turning. No jumping, falling or
   dying. Space or a click opens doors, the only thing to interact with. Big moments start by
   themselves.
 - **The same every time,** staged for the best picture. Only what can be seen is simulated.

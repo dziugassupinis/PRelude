@@ -21,7 +21,7 @@ export function buildFirst(look: Omit<RoomLook, 'skylight' | 'lamps'>, wisp: THR
   object.add(room.object, door.object);
   return {
     id: 'room', object, room, outside: null, lights: [gap, way], door, doorAt, ground: 'wood',
-    bounds: (journey) => roomBounds(() => journey.door > 0.45), height: () => 0, progress: (_, z) => Math.min(1, -z / length),
+    bounds: (journey) => roomBounds(() => journey.door > TUNING.door.free), height: () => 0, progress: (_, z) => Math.min(1, -z / length),
     update({ clock, journey }, mood) {
       const open = door.gap(journey.door), breathe = 1 + Math.sin(clock * 1.7) * 0.05 + Math.sin(clock * 0.61) * 0.05, wide = Math.max(0.02, open) * width;
       gap.intensity = 210 * breathe * (1 - open * 0.8); way.width = wide; way.position.x = width / 2 - wide / 2; way.intensity = open > 0.001 ? 5.5 : 0;

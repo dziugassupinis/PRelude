@@ -67,7 +67,12 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   return {
     id: 'island', object, room, outside, lights: [air.sun, air.sun.target, air.flash, air.flash.target], door, doorAt,
     ground: (x, z) => (Math.abs(x) < half && z > -length - (landed.has('far') ? height : 0) && z < 0 ? 'wood' : groundAt(x, z) < ISLAND.sea + 0.2 ? 'wet sand' : 'sand'),
-    bounds: (journey) => (journey.phase === 'outside' ? islandBounds(() => journey.door > 0.45, doorAt) : roomBounds(() => false)),
+    bounds: (journey) => {
+      // The way is free as soon as the wall ahead is down. The walls at the sides fall a moment later, so nobody may stand under them.
+      const { phase, since, door: open } = journey; if (phase === 'inside' || (phase === 'unfolding' && since < FALLS.far + FALL)) return roomBounds(() => false);
+      const free = islandBounds(() => open > TUNING.door.free, doorAt), side = half - TUNING.walk.radius; if (phase === 'outside' || since > FALLS.back + FALL) return free;
+      return (x, z) => { const [a, b] = free(x, z); return [Math.max(-side, Math.min(side, a)), Math.min(-TUNING.walk.radius, b)]; };
+    },
     height: surfaceAt, progress: (_, z) => islandProgress(z),
     update(moment, mood) {
       const { dt, journey, body, camera, origin, calm, tell } = moment;

@@ -36,12 +36,12 @@ export function buildNature(context: BaseAudioContext, samples: Samples, to: Aud
       else if (id === 'room') { last = islandWeather(0); level = door * 0.28; open = 0.04 * door; }
       else { closing = Math.max(0, closing - dt / (journey.sealed ? 0.9 : 5)); open = 0.55 * closing ** 2; level = 0.62 * closing; }
       glide(outside.gain, level); glide(walls.frequency, 260 * (19_000 / 260) ** open, 0.09);
-      const { storm, rain, wind, wave } = last, near = id === 'island' ? smooth(-2, ISLAND.shore, body.z) : 0, gone = smooth(19, 33, story), blow = Math.max(0, (wind - 2) / 22), gust = 0.62 + 0.38 * Math.sin(clock * 0.43) * Math.sin(clock * 0.171 + 2) + 0.16 * Math.sin(clock * 1.3);
+      const { storm, rain, wind, wave } = last, near = id === 'island' ? smooth(-2, ISLAND.shore, body.z) : 0, gone = smooth(14, 30, story), blow = Math.max(0, (wind - 2) / 22), gust = 0.62 + 0.38 * Math.sin(clock * 0.43) * Math.sin(clock * 0.171 + 2) + 0.16 * Math.sin(clock * 1.3);
       const turn = (x: number, z: number) => { const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz) + 0.01; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far; };
       const set = (name: string, gain: number, tone?: number, side = 0) => { const one = beds.get(name); if (!one) return; glide(one.gain.gain, gain); if (tone) glide(one.tone.frequency, tone, 0.3); glide(one.side.pan, Math.max(-0.7, Math.min(0.7, side))); };
       set('surf', id === 'island' || id === 'room' ? mix(0.36, 0.72, near) * (1 - 0.8 * gone) : 0, 20_000, turn(0, -90) * 0.4);
       // The sea drags the stones along when it leaves, then grumbles in the distance.
-      set('breakers', 0.75 * smooth(17, 24, story) * mix(1, 0.32, smooth(30, 40, story)) + 0.3 * wave, mix(9000, 3200, smooth(26, 40, story)), turn(0, -160) * 0.4);
+      set('breakers', 0.75 * smooth(12.5, 20, story) * mix(1, 0.32, smooth(28, 38, story)) + 0.3 * wave, mix(9000, 3200, smooth(26, 40, story)), turn(0, -160) * 0.4);
       set('rain', 1.05 * rain ** 1.3, 20_000);
       set('wind', 0.26 * blow ** 1.25 * gust + 0.02, 300 + 420 * blow * gust); set('howl', 0.5 * Math.max(0, storm - 0.25) * gust ** 3, 480 + 340 * gust);
       set('roar', 1.5 * wave ** 1.7, mix(420, 1500, wave)); set('rumble', 0.62 * wave ** 1.4 + 0.1 * storm, mix(70, 130, wave));

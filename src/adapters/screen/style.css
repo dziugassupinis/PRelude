@@ -30,8 +30,8 @@ body[data-reach][data-stage='walking'] #reach { opacity: 0.85; transform: none; 
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 16px); } }
 #end h2 { font-size: clamp(24px, 3vw, 38px); font-weight: 680; letter-spacing: -0.02em; overflow-wrap: anywhere; } #end p { font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
 #end .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
-button, a.button { font: 600 17px 'Archivo Variable', system-ui, sans-serif; padding: 14px 24px; border: 0; border-radius: 3px; cursor: pointer; text-decoration: none; background: #7c1210; color: #fff; transition: background 0.2s; }
-button:hover, a.button:hover { background: #9a1a16; } button.quiet { background: #1a120b1c; color: #1a120b; } button.quiet:hover { background: #1a120b30; }
+button, a.button { font: 600 17px 'Archivo Variable', system-ui, sans-serif; padding: 14px 24px; border: 0; border-radius: 3px; cursor: pointer; text-decoration: none; background: #173f2c; color: #fff; transition: background 0.2s; }
+button:hover, a.button:hover { background: #1f5a3e; } button.quiet { background: #1a120b1c; color: #1a120b; } button.quiet:hover { background: #1a120b30; }
 :focus-visible { outline: 3px solid #1a120b; outline-offset: 3px; }
 #end form { display: grid; gap: 12px; width: 100%; text-align: left; } #end label { display: grid; gap: 6px; font-size: 15px; font-weight: 560; }
 #end input, #end textarea { font: 400 17px 'Archivo Variable', system-ui, sans-serif; padding: 12px 14px; border: 1px solid #1a120b52; border-radius: 3px; background: #fffaf2; color: #1a120b; width: 100%; } #end [role='alert'] { min-height: 1.4em; font-size: 15px; }
