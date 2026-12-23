@@ -14,7 +14,7 @@ import { buildPowder } from './powder.ts';
 
 export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.PointLight, heavens: Heavens) {
   const u = { clock: uniform(0), origin: uniform(new THREE.Vector3()), snow: uniform(1), haze: uniform(0.09), night: uniform(0), aurora: heavens.u.aurora, wind: uniform(20), /** How far the wind has blown, in metres. */ blown: uniform(new THREE.Vector3()), /** Where it blows. */ gale: uniform(new THREE.Vector3(0.93, -0.07, 0.36).normalize()), /** Colours of the thick air: above and below. */ upper: uniform(new THREE.Color(0.52, 0.59, 0.68)), lower: uniform(new THREE.Color(0.31, 0.36, 0.43)),
-    /** The avalanche: how far its front has come, how high it is, how far it has rolled, and whether there is one. */ front: uniform(-150), size: uniform(6), rolled: uniform(0), sliding: uniform(0), /** Where the player was when the slope broke. */ aim: uniform(-60), /** It rides at least this high. */ level: uniform(0) };
+    /** The avalanche: how far its front has come, how high it is, and whether there is one. */ front: uniform(-150), size: uniform(6), sliding: uniform(0), /** Where the player was when the slope broke. */ aim: uniform(-60), /** It rides at least this high. */ level: uniform(0) };
   const sky = buildAmbience(lumps), moon = new THREE.DirectionalLight('#bcd4ff', 0);
   moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.05; moon.shadow.radius = 3; Object.assign(moon.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 5, far: 150 });
   const lamps = [moon, wispLamp], here = positionWorld.sub(u.origin), groundAt = buildHeights(shape), noise = (at) => texture3D(lumps.box, at, 0);

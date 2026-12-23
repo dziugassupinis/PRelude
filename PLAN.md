@@ -90,7 +90,8 @@ The user turned down knocking on the first door and wiping the ice off the lens.
 
 ## Open for the next parts
 
-- Better water and weather: researched and measured, not built. The order of work is in `WEATHER.md`.
+- Better water and weather: built. Mirrors, foam that stays, a shore that flows, rain in curtains, a great wave that falls over, an avalanche that flows, footprints that are dents.
+  What each one costs and what was learned is in `WEATHER.md`. Snakes of snow over the ground were tried three times and left out.
 - Loading, as it is now: every world is built behind the spinner, because everything the graphics card builds later stops the
   walk. The large pictures of the mountain and the moon come during the walk and replace plain stand-ins.
 

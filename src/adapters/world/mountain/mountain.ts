@@ -89,7 +89,7 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
       snow.fill(dt * (now.snow * 0.05 + now.white * 2));
       flakes.update(dt, body, camera, opened ? 1 : smooth(1, 3, time));
       // Slowly at first, then faster and faster.
-      const k = now.slide ** 1.12; u.sliding.value = Number(now.slide > 0 && story < SLIDE.hits + 0.9); if (now.slide <= 0) { u.aim.value = body.z - 16; u.level.value = eye + 3; } u.front.value = -205 + k * 222; u.size.value = 19 + 8 * k; u.rolled.value += dt * (5 + 10 * now.slide); vault.update(camera.position); snow.turn(night); for (const one of storm) one.visible = !night;
+      const k = now.slide ** 1.12; u.sliding.value = Number(now.slide > 0 && story < SLIDE.hits + 0.9); if (now.slide <= 0) { u.aim.value = body.z - 16; u.level.value = eye + 3; } u.front.value = -205 + k * 222; u.size.value = 19 + 8 * k; vault.update(camera.position); snow.turn(night); for (const one of storm) one.visible = !night;
 
       // The light keeps close in the storm. In the clear night it goes further ahead.
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside'); const far = mix(mix(5.6, 9, smooth(SLIDE.lull, SLIDE.lull + 4, story)), 10.5, now.night);

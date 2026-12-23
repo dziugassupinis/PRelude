@@ -18,6 +18,8 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
   on the way through every door. The eye may move 9 cm per picture at most, a door 3 degrees (6 when it flies open for a runner), and before the title only the spinner may show.
 - `node scripts/listen.ts`: after every change to the sound. Records a whole walk, prints how loud it is
   and draws it to `shots/walk.png`. `WAIT=14` stands still in the first room first, `FROM=moon` with `90` records only the end.
+- A simulation on the graphics card runs in the `prepare()` of its world, stands still with the story, starts anew after `game.jump`,
+  and has a smaller size for slower computers (`lighten()`). See `WEATHER.md`.
 - Run `cost`, `smooth`, `seams` and `listen` one at a time, because they share the graphics card.
 
 ## Rules
@@ -46,9 +48,10 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
     and a see-through one that moves needs `trace()`, or it leaves specks behind.
     What is worked out in few steps gets a new `grain()` or `scatter()` in every picture, or its pattern shows.
     Surfaces that stand close together ask `contact()` how dark their soft light is. Water and puddles ask `mirrorOver()` what stands on them.
+    A cloud that moves in front of a surface has to be reported by that surface (`air.moves()` on the mountain), or it smears.
     Pictures that come later go through `pictureLater()` or `surfaceLater()`, and are fetched by `fetchLater()`.
 13. Scans, notes and recordings are CC0 or public domain, and are listed in the two `CREDITS.md` files.
-    Change them in `scripts/assets.ts` and `scripts/sounds.ts`, never by hand.
+    Change them in `scripts/assets.ts` and `scripts/sounds.ts`, never by hand. `island/breaker.ts` is written by `scripts/breaker.ts`.
 14. The repository is public. No company names, tokens or internal rules.
 15. Files under `adapters/world/` may use `@ts-nocheck` with a reason, because three.js' shader
     language has no usable types. Nothing else may.

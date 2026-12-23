@@ -1,6 +1,6 @@
 # Better water and weather: research and order of work
 
-Researched on 23 December 2026. What is built so far stands under "Progress". Read `CLAUDE.md` first: its rules hold for all of this.
+Researched and built on 23 December 2026. What was built, what it costs and what was learned stands under "Progress". Read `CLAUDE.md` first: its rules hold for all of this.
 
 ## Progress
 
@@ -57,13 +57,32 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   Learned: the streaks of the old one came from the steady camera, which didn't know that the cloud moves. Every surface on the mountain now tells it how the cloud in front of it moves (`drifts`, `moves()`).
   A sharp lookup and a push for small whirls make noise from box to box; slices through the boxes show it at once, the picture doesn't. Bursts have to travel almost as fast as the front, or they are gone before they grow.
   Along the edge where the cloud rises from behind the ground, a fine row of points stays for a second: there the camera has nothing to remember.
-- [x] **7. Snow: footprints yes, snakes no.** `prints.ts` is new and serves snow, sand and moon dust: the look goes down into a real dent with steep walls, a crumbled rim and the tread of a boot, and the lamp casts shadows in it.
+- [x] **7. Snow: footprints yes, snakes no.** `prints.ts` is written anew and serves snow, sand and moon dust: the look goes down into a real dent with steep walls, a crumbled rim and the tread of a boot, and the lamp casts shadows in it.
   A print is made of the ground around it, so wet sand stays wet. There are none in puddles, on stones or on bare rock. In the storm the wind fills them within twenty seconds (`fill()`), the avalanche at once.
   Costs up to 0.15 ms, for someone who looks down at them (`tracks` and `trail`, new in `cost.ts`). Too little for a smaller size.
   **Left out: snakes of snow over the ground.** Three versions, none clearly better than the straight streaks that were there. Lines along the edges of noise close into rings, like soap on water. Soft ribbons were paler than the old streaks.
   The old streaks with bends in them kink into zigzags, like marbled paper. The old ones run straight with the flakes, and that looks more like wind.
 
-## How much room there is
+### All of it together
+
+Measured right after each other on the M2 Max, 1728 x 1117 at 2, in ms on the graphics card. "Before" is commit `af85e58`, "slower" is what a slower computer gets (`SCALE=0.6`).
+
+| Moment | Before | Now | Slower, before | Slower, now |
+|---|---|---|---|---|
+| evening | 7.9 | 8.6 | 6.2 | 6.5 |
+| shore | 7.0 | 8.4 | 6.0 | 6.5 |
+| receding | 7.0 | 9.1 | 5.9 | 6.8 |
+| still | 6.9 | 8.9 | 5.9 | 6.6 |
+| storm | 7.1 | 8.6 | 5.9 | 6.6 |
+| wave | 7.3 | 9.1 | 5.8 | 6.6 |
+| slide | 7.4 | 8.7 | 4.3 | 4.8 |
+| hit | 7.2 | 8.8 | 4.2 | 4.5 |
+
+Room, blizzard, night, lights and the moon stayed the same within 0.4 ms. 60 pictures a second in every part, no stutters.
+
+Pictures have to be taken in the order of the story. Whoever jumps from the mountain back to the island sees the mountain stand in the sea. That was so before, and no player can walk back.
+
+## How much room there was before
 
 `scripts/cost.ts` also counts the way to the graphics card and back, about 2 to 3 ms per picture. The timer of three.js
 (`GPUTimer`, new in 0.188) shows what the card itself needs. Measured on the M2 Max at 1728 x 1117, dpr 2. A picture may take 16.7 ms.
@@ -93,17 +112,17 @@ Test versions of the new techniques on the same card, with random data and witho
 So the calculations are cheap. What will cost time is drawing the results, and that has to be measured as it is built.
 Only one computer was measured. `soften()` makes the picture smaller on slower ones, but not a simulation, so each needs a smaller size too.
 
-## What is only imitated today
+## What was only imitated before
 
-- **Shore** (`island/sea.ts`): waves near the sand are a sine (`band`, `run`), the waterline moves by a few centimetres (`swash`). Nothing flows around stones or feet.
-- **Foam**: worked out anew in every picture from how much the waves fold. It can't stay behind, drift or dissolve.
-- **Mirrors**: water and puddles show only the sky. No light, door, wreck, cliff or lightning. (Built, see above.)
-- **The great wave**: one fixed curve that is made taller. It curls, but doesn't change its shape or fall.
-- **Rain**: even everywhere. No curtains, no gusts, nothing runs down cliffs or the wreck.
-- **Avalanche** (`mountain/air.ts`): billows of noise that roll. They don't push each other.
-- **Snow**: footprints are flat pictures. No snow snakes over the ground.
+- **Shore**: waves near the sand were a sine, the waterline moved by a few centimetres, nothing flowed around stones or feet. Now step 3.
+- **Foam**: worked out anew in every picture, so it couldn't stay behind, drift or dissolve. Now step 2.
+- **Mirrors**: water and puddles showed only the sky. Now step 1.
+- **The great wave**: one fixed curve that was made taller. Now step 5.
+- **Rain**: even everywhere, and nothing ran down cliffs or the wreck. Now step 4.
+- **Avalanche**: billows of noise that didn't push each other. Now step 6.
+- **Snow**: footprints were flat pictures. Now step 7. Snow that blows over the ground is still made of straight streaks, on purpose.
 
-## Order of work
+## Order of work, as it was planned
 
 0. **Measure better.** Use `GPUTimer` in `scripts/cost.ts` and set the limit anew.
 1. **Mirrors.** Low risk, seen at once. Follow the mirrored ray through the depth of the last picture, as `contact.ts` already does, and take its

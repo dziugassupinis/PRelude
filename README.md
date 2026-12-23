@@ -50,7 +50,7 @@ Once, before the first push: Settings > Pages > Source: "GitHub Actions".
 | `src/adapters/world` | Everything visible: rooms, doors, light, lens, and one folder per world. `ground` works out hills and their shadows in a worker |
 | `src/adapters/sound` | Everything audible |
 | `src/adapters/screen` | The few words over the picture |
-| `scripts` | Downloads, pictures, measurements |
+| `scripts` | Downloads, pictures, measurements, and the calculation behind the great wave (`breaker.ts`) |
 
 ## Recipes
 
