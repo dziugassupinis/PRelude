@@ -1,6 +1,7 @@
 /**
  * Lets a bot walk in real time and lists every stutter, with what the graphics card had to build in that moment.
- * node scripts/smooth.ts [start|island|storm|all]   Each part takes under a minute, `all` a whole walk. Run it alone.
+ * AT=mountain,18,-44 begins at another moment. The large pictures of later worlds arrive during the walk, and are only counted.
+ * node scripts/smooth.ts [start|island|storm|mountain|night|moon|sky|all]   Each part takes under a minute, `all` a whole walk. Run it alone.
  */
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -20,23 +21,25 @@ const began = Date.now();
 await page.goto(`${server.resolvedUrls!.local[0]}?fixed`);
 await page.waitForSelector('body[data-ready]', { timeout: 45_000 });
 const ready = Date.now() - began;
-const said = await page.evaluate(async (part) => {
+const said = await page.evaluate(async ([part, moment]) => {
   type Game = { bot(on: boolean): void; begin(): void; jump(chapter: string, story: number, z?: number): Promise<void>; visit: { stage: string; journey: { chapter: { id: string }; phase: string; time: number; story: number; door: number }; body: { z: number } } };
   const { game, labels } = window as unknown as { game: Game; labels: string[] }, { journey, body } = game.visit;
-  if (part === 'island') await game.jump('island', 0); if (part === 'storm') await game.jump('island', 30, -62);
+  const FROM: Record<string, [string, number, number?]> = { island: ['island', 0], storm: ['island', 40, -88], mountain: ['mountain', 0], night: ['mountain', 32, -72], moon: ['moon', 0], sky: ['moon', 34, -70] }, own = moment.split(','), from: [string, number, number?] | undefined = moment ? [own[0]!, Number(own[1]), Number(own[2])] : FROM[part]; if (from) await game.jump(...from);
+  /** Each part ends a little after the next one begins. */
+  const past = (chapter: string, z: number) => journey.chapter.id === chapter && journey.phase === 'outside' && body.z < z, OVER: Record<string, () => boolean> = { start: () => past('island', -24), island: () => past('island', -66), storm: () => past('mountain', -12), mountain: () => past('mountain', -76), night: () => past('moon', -12), moon: () => past('moon', -74) };
   labels.length = 0; game.bot(true); game.begin();
-  const frames: number[] = [], stalls: string[] = [], built: string[] = [], start = performance.now(); let last = start;
+  const frames: number[] = [], stalls: string[] = [], built: string[] = [], start = performance.now(); let last = start, late = 0;
   await new Promise<void>((done) => {
     const tick = () => {
-      const now = performance.now(), took = now - last, where = `${journey.chapter.id} ${journey.phase} ${journey.time.toFixed(1)} s, z ${body.z.toFixed(0)}`, fresh = labels.splice(0); last = now;
+      const now = performance.now(), took = now - last, where = `${journey.chapter.id} ${journey.phase} ${journey.time.toFixed(1)} s, z ${body.z.toFixed(0)}`, all = labels.splice(0), fresh = all.filter((one) => !one.startsWith('Texture')); late += all.length - fresh.length; last = now;
       if (now - start > 400) { frames.push(took); if (took > 25) stalls.push(`${took.toFixed(0)} ms at ${where}${fresh.length ? ` (${fresh.length} built: ${[...new Set(fresh)].slice(0, 5).join(', ')})` : ''}`); else if (fresh.length) built.push(`${where}: ${fresh.length} ${fresh[0]}`); }
-      const over = part === 'start' ? journey.phase === 'outside' && journey.time > 14 : part === 'island' ? body.z < -62 : game.visit.stage === 'revealed';
-      if (over || now - start > (part === 'all' ? 200_000 : 55_000)) done(); else requestAnimationFrame(tick);
+      const over = OVER[part]?.() ?? game.visit.stage === 'revealed';
+      if (over || now - start > (part === 'all' ? 290_000 : 55_000)) done(); else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   const total = frames.reduce((a, b) => a + b, 0), at = [...frames].sort((a, b) => a - b), seconds = total / 1000, drawn = Number(document.body.dataset.fps);
-  return { seconds: seconds.toFixed(0), drawn, slowest: at[Math.floor(at.length * 0.99)]!.toFixed(1), stalls, built };
-}, part);
-console.log(`${part}: ready after ${ready} ms, watched ${said.seconds} s, ${said.drawn} pictures a second, slowest 1% ${said.slowest} ms\nstutters: ${said.stalls.join('\n  ') || 'none'}\nbuilt without a stutter: ${said.built.slice(0, 12).join('\n  ') || 'nothing'}`);
+  return { seconds: seconds.toFixed(0), drawn, slowest: at[Math.floor(at.length * 0.99)]!.toFixed(1), stalls, built, late };
+}, [part, process.env.AT ?? ''] as const);
+console.log(`${part}: ready after ${ready} ms, watched ${said.seconds} s, ${said.drawn} pictures a second, slowest 1% ${said.slowest} ms\nstutters: ${said.stalls.join('\n  ') || 'none'}\nbuilt without a stutter: ${said.built.slice(0, 12).join('\n  ') || 'nothing'}\npictures that arrived during the walk: ${said.late}`);
 await browser.close(); await server.close();

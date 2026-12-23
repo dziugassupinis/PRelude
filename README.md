@@ -26,7 +26,8 @@ and no tracking: the pull request travels only in the link, in the part that bro
 
 ## Status
 
-Done: the first room, the island with its storm, the last room. Next: the mountain and the moon, see `PLAN.md`.
+All worlds are done: the island with its storm, the mountain with its avalanche, the moon with its squids and jellyfish.
+What comes next is in `PLAN.md`.
 
 ## Running it
 
@@ -43,29 +44,31 @@ Once, before the first push: Settings > Pages > Source: "GitHub Actions".
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | Rules without a browser: the journey through rooms and doors, walking, the island's shape and weather, the score, links |
+| `src/core` | Rules without a browser: the journey through rooms and doors, walking, the shape and weather of each world, hints, the score, links |
 | `src/app` | One visit from the title to the last room |
 | `src/ports` | What the rules need from outside, and what can be heard |
-| `src/adapters/world` | Everything visible: rooms, doors, light, lens, and one folder per world |
+| `src/adapters/world` | Everything visible: rooms, doors, light, lens, and one folder per world. `ground` works out hills and their shadows in a worker |
 | `src/adapters/sound` | Everything audible |
 | `src/adapters/screen` | The few words over the picture |
 | `scripts` | Downloads, pictures, measurements |
 
 ## Recipes
 
-**Change the weather.** `islandWeather` in `src/core/island.ts` turns seconds of story into sea level, storm, rain,
-wind and wave. Picture and sound both follow it.
+**Change the weather.** `islandWeather`, `mountainWeather` and `moonSky` in `src/core` turn seconds of story into sea level,
+storm, snow, avalanche, Saturn and jellyfish. Picture and sound both follow them.
 
-**Change the music.** `src/core/score.ts` holds Bach's bars, which of them belong to calm and storm, and who plays them.
+**Change the music.** `src/core/score.ts` holds Bach's bars, which of them belong to which part of the walk, and who plays them. Glass and
+organ are made in `music.ts`, the others are recorded notes.
 
-**Add a world.** Put it into `CHAPTERS` in `src/core/chapters.ts`, give it a folder in `src/adapters/world` that builds
-a `Place`, and add it to `BUILD` in `stage.ts`. Its sound goes into `nature.ts` and `partAt`.
+**Add a world.** Put it into `CHAPTERS` in `src/core/chapters.ts`, its shape and its door into `LANDS`,
+give it a folder in `src/adapters/world` that builds a `Place`, and add it to `BUILD` in `stage.ts`. Its sound goes into
+`nature.ts` and `partAt`. Large pictures should come through `surfaceLater`, so they don't make the spinner longer.
 
-**Look at one moment.** `pnpm dev`, then `scripts/sheet.sh evening wreck wave`. In the browser's console,
-`game.jump('island', 44, -90)` goes straight to second 44 of the storm.
+**Look at one moment.** `pnpm dev`, then `scripts/sheet.sh evening slide squid`. All names are in `scripts/look.ts`. In the browser's
+console, `game.jump('mountain', 26, -58)` goes straight to second 26 on the mountain, with the avalanche on its way.
 
 ## Credits
 
-Scans from [Poly Haven](https://polyhaven.com). Notes from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE).
+Scans from [Poly Haven](https://polyhaven.com). The moon above the mountain is a picture by NASA. Notes from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE).
 The prelude at the end is played by Kimiko Ishizaka for the Open Well-Tempered Clavier. All CC0 or public domain.
 Every single source is listed in `public/assets/CREDITS.md` and `public/assets/sound/CREDITS.md`.

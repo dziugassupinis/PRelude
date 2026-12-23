@@ -6,16 +6,16 @@ import { chance } from '../../time/luck.ts';
 import { glowing } from '../glowing.ts';
 import type { MountainAir } from './air.ts';
 
-const FLAKES = 9000, BOX = vec3(22, 12, 22);
+const FLAKES = 16_000, BOX = vec3(20, 11, 20);
 export function buildFlakes(air: MountainAir) {
   const { u, noise } = air, object = new THREE.Group(), seed = (n: number) => hash(instanceIndex.add(n * 7919)), sheet = (count, material, order) => { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material); mesh.count = count; mesh.frustumCulled = false; mesh.renderOrder = order; object.add(mesh); return mesh; };
 
   // --- flakes: a box around the camera. Fast ones are drawn as short lines ---
   const eye = cameraPosition, whirl = vec3(sin(u.clock.mul(1.7).add(seed(5).mul(40))), sin(u.clock.mul(2.3).add(seed(6).mul(40))), cos(u.clock.mul(1.9).add(seed(7).mul(40)))).mul(0.16), speed = seed(8).mul(0.5).add(0.75);
-  const at = fract(vec3(seed(1), seed(2), seed(3)).add(u.blown.mul(speed).sub(eye).div(BOX))).sub(0.5).mul(BOX).add(eye).add(whirl), velocity = vec3(u.gale).mul(u.wind.mul(speed)).add(vec3(0, -0.7, 0)), a = cameraViewMatrix.mul(vec4(at, 1)).xyz, b = cameraViewMatrix.mul(vec4(at.add(velocity.mul(0.011)), 1)).xyz, along = b.xy.sub(a.xy).add(vec2(0.00001, 0)), long = length(along), dir = along.div(long), size = seed(4).mul(0.011).add(0.006).mul(mix(float(1), float(0.62), u.night));
+  const at = fract(vec3(seed(1), seed(2), seed(3)).add(u.blown.mul(speed).sub(eye).div(BOX))).sub(0.5).mul(BOX).add(eye).add(whirl), velocity = vec3(u.gale).mul(u.wind.mul(speed)).add(vec3(0, -0.7, 0)), a = cameraViewMatrix.mul(vec4(at, 1)).xyz, b = cameraViewMatrix.mul(vec4(at.add(velocity.mul(0.016)), 1)).xyz, along = b.xy.sub(a.xy).add(vec2(0.00001, 0)), long = length(along), dir = along.div(long), size = seed(4).pow(2).mul(0.017).add(0.0065).mul(mix(float(1), float(0.62), u.night));
   const near = smoothstep(0.35, 1.3, a.z.negate()).mul(smoothstep(11, 6, a.z.negate())), p = positionGeometry, spot = a.xy.add(dir.mul(p.y.mul(long.add(size)))).add(vec2(dir.y.negate(), dir.x).mul(p.x).mul(size));
   const share = varying(smoothstep(seed(9).sub(0.05), seed(9).add(0.05), max(u.snow, u.night.mul(0.3)))), twinkle = varying(mix(float(1), sin(u.clock.mul(seed(10).mul(5).add(2)).add(seed(11).mul(50))).max(0).pow(6).mul(2.6).add(0.12), u.night));
-  const flakes = sheet(FLAKES, glowing(cameraProjectionMatrix.mul(vec4(spot, a.z, 1)), Fn(() => { const d = length(uv().sub(0.5)).mul(2); return vec4(mix(vec3(u.upper).mul(1.25), vec3(0.62, 0.78, 1).mul(0.5), u.night), 1).mul(smoothstep(1, 0.25, d).mul(varying(near)).mul(share).mul(twinkle).mul(0.72)); })(), { blending: THREE.NormalBlending, premultipliedAlpha: true }), 6);
+  const flakes = sheet(FLAKES, glowing(cameraProjectionMatrix.mul(vec4(spot, a.z, 1)), Fn(() => { const d = length(uv().sub(0.5)).mul(2); return vec4(mix(vec3(u.upper).mul(2.3), vec3(0.62, 0.78, 1).mul(0.5), u.night), 1).mul(smoothstep(1, 0.25, d).mul(varying(near)).mul(share).mul(twinkle).mul(0.8)); })(), { blending: THREE.NormalBlending, premultipliedAlpha: true }), 6);
 
   // --- breath: a few soft puffs in front of the mouth, carried off by the wind ---
   const MOST = 36, from = new Float32Array(MOST * 4).fill(-99), way = new Float32Array(MOST * 4), F = new THREE.InstancedBufferAttribute(from, 4), W = new THREE.InstancedBufferAttribute(way, 4); F.setUsage(THREE.DynamicDrawUsage); W.setUsage(THREE.DynamicDrawUsage);

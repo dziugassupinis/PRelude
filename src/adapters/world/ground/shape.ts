@@ -8,11 +8,12 @@ export const LIGHT = { mountain: from(-31, 26), moon: from(104, 12) } as const;
 export interface Shape { readonly map: Float32Array; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; /** 1 in the light, 0 in the shadow of a hill. */ readonly shade: Float32Array }
 /** Mountains far away, as a ring around the walk. */
 export interface Ring { readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly shade: Float32Array }
-const ask = <T>(job: { land: LandId } | { peaks: true }): Promise<T> => new Promise((done, fail) => {
+const ask = <T>(job: { land: LandId; after: boolean } | { peaks: true }): Promise<T> => new Promise((done, fail) => {
   const worker = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }: MessageEvent<T>) => { done(data); worker.terminate(); };
   worker.onerror = (event) => fail(new Error(event.message));
   worker.postMessage(job);
 });
-export const workOut = (land: LandId): Promise<Shape> => ask<Shape>({ land });
+/** `after`: the mountain once the avalanche is through. */
+export const workOut = (land: LandId, after = false): Promise<Shape> => ask<Shape>({ land, after });
 export const workOutPeaks = (): Promise<Ring> => ask<Ring>({ peaks: true });

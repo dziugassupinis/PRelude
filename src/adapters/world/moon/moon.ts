@@ -25,7 +25,7 @@ const ADRIFT = {
   left: { at: 1.5, middle: [-half, height / 2, -length / 2], way: [-0.46, 0.2, -0.08], turn: [0.02, -0.03, 0.09] }, right: { at: 1.9, middle: [half, height / 2, -length / 2], way: [0.44, 0.24, 0.04], turn: [-0.03, 0.04, -0.08] }, back: { at: 2.3, middle: [0, height / 2, 0], way: [-0.04, 0.22, 0.5], turn: [-0.1, 0.02, 0.03] },
 } as const;
 /** By now there is room to walk under the last wall. */
-const FREE = 5.2;
+const FREE = 4.8;
 
 export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, breath, lumps }: Loan): Promise<Place> {
   const wide = surfaceLater('moon/moon_03', [128, 126, 122, 255]), near = surfaceLater('moon/moon_dusted_05', [128, 126, 122, 255]);
@@ -67,7 +67,7 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
     update({ dt, journey, body, camera, origin, tell }, mood) {
       const { story, since, phase } = journey, now = moonSky(story), opened = phase !== 'inside', eye = surfaceAt(body.x, body.z) + TUNING.walk.eye, open = opened ? smooth(0.6, 3.4, since) : 0, jumped = Math.abs(story - last) > 1; last = story;
       air.u.clock.value += dt; sky.u.clock.value += dt; (air.u.origin.value as THREE.Vector3).copy(origin);
-      sky.rise(now.saturn); sky.update(camera.position); squids.update(dt, now.squids, jumped); jellies.update(dt, now, jumped); shine(body.x, eye, body.z - 5);
+      sky.rise(now.saturn); sky.update(camera.position); squids.update(dt, now.squids, jumped); jellies.update(dt, now, jumped, body); shine(body.x, eye, body.z - 5);
 
       // Hard sun from the right, and Saturn, whose light is wide and golden.
       const golden = now.saturn, { u } = air.sky; air.sun.intensity = 3.1 * open; air.sun.shadow.autoUpdate = opened; air.follow(origin.x + body.x - Math.sin(body.yaw) * 7, origin.y + eye - 1.6, origin.z + body.z - Math.cos(body.yaw) * 7);

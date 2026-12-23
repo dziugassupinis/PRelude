@@ -1,5 +1,5 @@
 /**
- * Goes through both doors and into the falling room, picture by picture, and prints the biggest jump of the eye and of the door.
+ * Goes through every door and through every room that comes apart, picture by picture, and prints the biggest jump of the eye and of the door.
  * node scripts/seams.ts   A walk has none: the eye moves a few centimetres per picture, the door a few degrees.
  * It also watches the first moments of the page, where nothing but the spinner may show.
  */
@@ -22,7 +22,7 @@ const rows = await page.evaluate(async () => {
     let last: number[] | null = null, eye = { much: 0, at: '' }, leaf = { much: 0, at: '' }, stuck = 0; const old = new Map<string, number>(); body.x = aside; body.yaw = turn;
     for (let i = 0; i < 60 * 14 && !until(); i++) {
       // The player looks at the door, then walks straight on.
-      const goal = places.get(journey.index).doorAt; if (journey.chapter.id === 'island' && journey.phase === 'outside' && body.z - goal.z > 1) body.yaw = Math.atan2(-(goal.x - body.x), -(goal.z - body.z)) + turn * 0.3;
+      const goal = places.get(journey.index).doorAt; if (journey.phase === 'outside' && body.z - goal.z > 1) body.yaw = Math.atan2(-(goal.x - body.x), -(goal.z - body.z)) + turn * 0.3;
       game.press('KeyW', true); game.touch(); game.advance(1 / 60);
       const at = [camera.position.x, camera.position.y, camera.position.z], where = `${journey.chapter.id} ${journey.phase} ${journey.time.toFixed(2)} s, z ${body.z.toFixed(2)}`;
       if (last) { const much = Math.hypot(...at.map((v, n) => v - last![n]!)); if (much > eye.much) eye = { much, at: where }; if (much < 0.002) stuck++; } last = at;
@@ -32,7 +32,9 @@ const rows = await page.evaluate(async () => {
   };
   game.begin(); game.hold(true); game.bot(false);
   walk('first door', 0.7, 0.12, () => journey.index === 1 && body.z < -1.6); walk('the room falls', body.x, 0, () => journey.phase === 'outside');
-  await game.jump('island', 62, -133); game.hold(true); walk('second door', 4.2, -0.1, () => journey.index === 2 && body.z < -1.6);
+  await game.jump('island', 62, -133); game.hold(true); walk('second door', 4.2, -0.1, () => journey.index === 2 && body.z < -1.6); walk('the wind takes the room', body.x, 0, () => journey.phase === 'outside');
+  await game.jump('mountain', 58, -127); game.hold(true); walk('third door', 4, -0.1, () => journey.index === 3 && body.z < -1.6); walk('the room drifts apart', body.x, 0, () => journey.phase === 'outside');
+  await game.jump('moon', 64, -136); game.hold(true); walk('last door', -3, 0.1, () => journey.index === 4 && body.z < -1.6);
   return rows;
 });
 console.log(rows.join('\n')); await browser.close(); await server.close();

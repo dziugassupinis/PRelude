@@ -9,10 +9,10 @@ import { buildPrints } from '../prints.ts';
 import type { MountainAir } from './air.ts';
 
 const SNOW = vec3(0.83, 0.88, 0.95);
-export function buildSnow(air: MountainAir, shape: Shape, ring: Ring, look: { readonly snow: Surface; readonly rock: Surface }) {
+export function buildSnow(air: MountainAir, shape: Shape, later: Shape, ring: Ring, look: { readonly snow: Surface; readonly rock: Surface }) {
   const { u, here, noise, settle, heavens } = air, at = here.xz, n = normalWorldGeometry;
   const read = (surface: Surface, metres: number, turn = 0, from = at) => { const c = Math.cos(turn), s = Math.sin(turn), p = vec2(from.x.mul(c).sub(from.y.mul(s)), from.x.mul(s).add(from.y.mul(c))).div(metres), v = texture(surface.normal, p).xyz.mul(2).sub(1); return { colour: texture(surface.colour, p).rgb, arh: texture(surface.arh, p).rgb, slope: vec2(v.x.mul(c).add(v.y.mul(s)), v.y.mul(c).sub(v.x.mul(s))) }; };
-  const wide = read(look.snow, 5.2, 0.5), near = read(look.snow, 1.35, 2.1), steep = here.xz.dot(vec2(0.8, 0.6)), stone = read(look.rock, 9, 0, vec2(steep, here.y)), cliffs = texture(look.rock.colour, vec2(steep, here.y).div(41)).g, lumps = noise(vec3(at.mul(0.041), 0.27)).toVar();
+  const wide = read(look.snow, 5.2, 0.5), near = read(look.snow, 1.35, 2.1), facing = n.xz.dot(vec2(0.8, 0.6)).abs(), turned = smoothstep(0.45, 0.6, facing.div(length(n.xz).max(0.001))), steep = mix(here.xz.dot(vec2(0.8, 0.6)), here.xz.dot(vec2(-0.6, 0.8)), turned.greaterThan(0.5).select(1, 0)), stone = read(look.rock, 9, 0, vec2(steep, here.y)), cliffs = texture(look.rock.colour, vec2(steep, here.y).div(41)).g, lumps = noise(vec3(at.mul(0.041), 0.27)).toVar();
   /** Rock comes out where snow can't hold. */
   const bare = smoothstep(0.63, 0.47, n.y.add(lumps.g.sub(0.45).mul(0.42)).add(stone.arh.b.sub(0.5).mul(0.16))).toVar();
   // Snow that blows along the ground in long, fast streaks.
@@ -29,7 +29,7 @@ export function buildSnow(air: MountainAir, shape: Shape, ring: Ring, look: { re
 
   const material = new THREE.MeshStandardNodeMaterial(); material.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
   settle(material, { albedo, roughness: mix(float(0.62), stone.arh.g, bare), ao: mix(wide.arh.r, stone.arh.r, bare) }, { shade: shaded(), extra: sparkle.mul(shaded()).add(vec3(u.upper).mul(streak).mul(0.34)) });
-  const ground = new THREE.Mesh(shapeOf(shape), material); ground.receiveShadow = true; ground.frustumCulled = false; ground.name = 'snow';
+  const ground = new THREE.Mesh(shapeOf(shape), material), ridge = new THREE.Mesh(shapeOf(later), material); for (const one of [ground, ridge]) { one.receiveShadow = true; one.frustumCulled = false; one.name = 'snow'; }
 
   // --- peaks far away, lit by hand: they get neither shadows nor scans, only shape ---
   const far = new THREE.MeshBasicNodeMaterial(); far.fog = false; far.colorNode = vec3(0);
@@ -42,7 +42,7 @@ export function buildSnow(air: MountainAir, shape: Shape, ring: Ring, look: { re
   const peaks = new THREE.Mesh(shapeOf(ring), far); peaks.frustumCulled = false; peaks.name = 'peaks';
 
   const prints = buildPrints(settle, { colour: vec3(0.3, 0.38, 0.52), rim: vec3(0.86, 0.9, 0.96), dent: 0.8, edge: 0.3, rough: 0.8 });
-  return { object: new THREE.Group().add(ground, peaks, prints.object), peaks, press: prints.press };
+  return { object: new THREE.Group().add(ground, ridge, peaks, prints.object), /** Before the avalanche and after it. */ turn(night: boolean): void { ground.visible = !night; ridge.visible = peaks.visible = night; }, press: prints.press };
 }
 
 /** The sky behind it all: thick air at first, the whole night later. */

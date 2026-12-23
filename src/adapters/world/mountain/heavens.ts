@@ -68,7 +68,8 @@ export function buildHeavens(noise: Lumps, disc: THREE.Texture) {
   })().compute(WIDE * TALL / 16, [64]);
 
   /** Clouds, sky and northern lights in one direction. */
-  const colour = (dir) => texture(map, placeOf(dir), 0).rgb;
+  // Read in four places, because the points of the picture are painted in turns, and that would show as a fine weave.
+  const colour = (dir) => { const at = placeOf(dir).toVar(), one = (x: number, y: number) => texture(map, at.add(vec2(x / WIDE, y / TALL)), 0).rgb; return one(-1, -1).add(one(1, -1)).add(one(-1, 1)).add(one(1, 1)).mul(0.25); };
   /** The full moon: NASA's photo on a ball, seven times as large as the real one. */
   const SIZE = 0.056, moon = Fn(([dir]) => {
     // Measured on the flat picture, because a wide lens would pull it into an egg near the edge.

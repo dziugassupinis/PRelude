@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const PR = 'https://github.com/octocat/hello-world/pull/42';
-type Game = { forward(seconds: number, until?: () => boolean): void; hold(on: boolean): void; bot(on: boolean): void; jump(chapter: string, story: number, z?: number): Promise<void>; ears: { on: boolean }; visit: { stage: string; body: { z: number; yaw: number }; journey: { index: number; phase: string; door: number } } };
+type Game = { begin(): void; forward(seconds: number, until?: () => boolean): void; hold(on: boolean): void; bot(on: boolean): void; jump(chapter: string, story: number, z?: number): Promise<void>; ears: { on: boolean }; visit: { stage: string; body: { z: number; yaw: number }; journey: { index: number; chapter: { id: string }; phase: string; door: number } } };
 declare const game: Game;
 
 /** Opens the game and fails the test on any error the browser reports, broken security rules included. */
@@ -17,14 +17,14 @@ test('keeps the secret until the end, then shows the way to the pull request', a
   expect(await words(page)).not.toMatch(/octocat|hello-world|pull request|github|review/i);
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => game.visit.stage)).toBe('walking');
-  await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
+  await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
   const go = page.getByRole('link', { name: 'Review it on GitHub' });
   await expect(go).toBeVisible({ timeout: 8000 }); await expect(page.locator('#title')).toHaveText('please review my PR'); await expect(go).toHaveAttribute('href', PR); await expect(page.locator('#end h2')).toHaveText('hello-world #42');
   expect(errors).toEqual([]);
 });
 
 test('turns the name into the request without a jump', async ({ page }) => {
-  await open(page, `#${PR}`); await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
+  await open(page, `#${PR}`); await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
   // Looks at both parts of the name in every picture, until the sentence stands.
   const moves = await page.evaluate(() => new Promise<{ pr: number; elude: number }>((done) => {
     const most = { pr: 0, elude: 0 }, box = (one: Element | null) => one?.getBoundingClientRect(); let pr = box(document.getElementById('pr')), elude = box(document.getElementById('elude')), changed = false; const began = performance.now();
@@ -49,7 +49,7 @@ test('can be walked from the first door to the last with keys alone', async ({ p
 
 test('makes a link for someone else that works and gives nothing away', async ({ page }) => {
   await open(page, `#${PR}`);
-  await page.evaluate(async () => { document.documentElement.requestFullscreen = () => Promise.resolve(); game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
+  await page.evaluate(async () => { document.documentElement.requestFullscreen = () => Promise.resolve(); game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
   await page.getByRole('button', { name: 'Send your own' }).click({ timeout: 8000 });
   await page.getByLabel('Link to your pull request').fill('https://example.com/not-a-pr'); await page.getByRole('button', { name: 'Copy the invitation' }).click();
   await expect(page.getByRole('alert')).toContainText('full link to a pull request');
@@ -58,9 +58,25 @@ test('makes a link for someone else that works and gives nothing away', async ({
   const message = await page.evaluate(() => navigator.clipboard.readText()), link = /http\S+/.exec(message)![0];
   expect(message).not.toMatch(/ada|engine|pull|github|review/i);
   await page.goto('about:blank'); await open(page, new URL(link).hash);
-  await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('island', 62, -128); game.forward(40, () => game.visit.stage === 'revealed'); });
+  await page.evaluate(async () => { game.bot(true); game.hold(true); await game.jump('moon', 64, -132); game.forward(40, () => game.visit.stage === 'revealed'); });
   await expect(page.getByRole('link', { name: 'Review it on GitHub' })).toHaveAttribute('href', 'https://github.com/ada/engine/pull/7', { timeout: 8000 });
   await expect(page.locator('#end p').first()).toHaveText('<b>Faster</b> maths');
+});
+
+test('goes through every world by itself, in less than five minutes', async ({ page }) => {
+  const errors = await open(page, `#${PR}`);
+  const { seen, seconds } = await page.evaluate(() => {
+    const seen: string[] = []; let steps = 0; game.begin(); game.bot(true); game.hold(true);
+    game.forward(300, () => { steps++; const { id } = game.visit.journey.chapter; if (seen.at(-1) !== id) seen.push(id); return game.visit.stage === 'revealed'; });
+    return { seen, seconds: steps / 30 };
+  });
+  expect(seen).toEqual(['room', 'island', 'mountain', 'moon', 'end']); expect(seconds).toBeGreaterThan(120); expect(seconds).toBeLessThan(290); expect(errors).toEqual([]);
+});
+
+test('says how to walk, look around and run, where it helps', async ({ page }) => {
+  await open(page, ''); await expect(page.locator('#lesson .on')).toHaveCount(0); await page.keyboard.press('Space');
+  await expect(page.locator('#lesson .on')).toContainText('Look around', { timeout: 6000 }); await expect(page.locator('#lesson .on')).toContainText('Walk');
+  await page.evaluate(async () => { await game.jump('island', 3, -11); }); await expect(page.locator('#lesson .on')).toContainText('Hold to run'); await expect(page.locator('#lesson .on')).toContainText('Shift');
 });
 
 test('is silent until M is pressed, and loads no sound before that', async ({ page }) => {

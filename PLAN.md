@@ -3,9 +3,13 @@
 A first-person walk of about 4:30, never more than five minutes, drawn with WebGPU. It looks
 like an art game. Only at the end does it turn out to be about a pull request.
 
-Status: the first part is built and played once: the room, the first door, the complete island and the last room. After that walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a threshold any more.
-After the second walk: the start screen explains every key, the full screen and the sound; the first door says how to open it;
-doors fly open for a runner; and at the end the name turns into "please review my PR".
+Status: all worlds are built. The user has walked through the first part twice, up to the island. The mountain, the moon and
+the hints during the walk are new and have not been played by a person yet.
+
+After the first walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a
+threshold any more. After the second walk the start screen explains every key, the full screen and the sound; the first door
+says how to open it; doors fly open for a runner; and at the end the name turns into "please review my PR". The first room
+now also shows how to walk and look around, and the beach says that Shift runs.
 
 ## Settled with the user (2026-12-23)
 
@@ -41,9 +45,9 @@ doors fly open for a runner; and at the end the name turns into "please review m
 | Part | What happens | Music and sound | Time |
 |---|---|---|---|
 | Room | "PRelude", empty plaster room, light under the door | Single dry piano notes, creaking floor | 0:25 |
-| Island | The walls fall outwards. Evening sun, then a storm. The sea pulls back and uncovers a wreck and the way to the door. A giant wave rises behind it | Harp and warm strings, then surf, rain and thunder take over | 1:15 |
-| Mountain | Frost, then the roof tears off. Blizzard, avalanche, then stars and northern lights above the clouds | Thin, glassy notes in howling wind, then only steps | 1:10 |
-| Moon | The walls drift away. Saturn rises, squids as big as whales glide overhead, jellyfish form a path. See-through, lit from inside | Slow, deep organ, muffled sounds, distant calls | 1:20 |
+| Island | The walls fall outwards. Evening sun, then a storm. The sea pulls back and uncovers a wreck and the way to the door. A giant wave rises behind it | Harp and warm strings, then surf, rain and thunder take over. Bars 5 to 23 | 1:15 |
+| Mountain | Frost, then the roof tears off. Blizzard, avalanche, then stars and northern lights above the clouds | Thin, glassy notes in howling wind, then only steps. Bars 15 to 19, an octave higher | 1:10 |
+| Moon | The walls drift away. Saturn rises, squids as big as whales glide overhead, jellyfish form a path. See-through, lit from inside | Slow, deep organ, muffled sounds, distant calls. Bars 24 to 31, the long low G that only the last room resolves | 1:20 |
 | End | The first room, full of light | The full piano recording | 0:20 |
 
 Whoever lingers: the weather urges them on, the light comes back for them, and at the limit the
@@ -59,15 +63,30 @@ door comes to them. No visible timer.
 
 ## Steps
 
-1. [ ] **First part:** room, door, island, storm, wreck, wave, end room. Then the user plays it.
-2. [ ] **Mountain.**
-3. [ ] **Moon.**
-4. [ ] **Everything together:** music, balance of the timing, link preview, publishing.
+1. [x] **First part:** room, door, island, storm, wreck, wave, end room. Played twice.
+2. [x] **Mountain.** Waits for the user's walk.
+3. [x] **Moon.** Waits for the user's walk.
+4. [ ] **Everything together:** balance after that walk, one interaction per world, link preview, publishing.
+
+## Ideas: something to do in every world
+
+Asked for by the user, for later. Each uses the same single action (Space, E or click), shows its small hint once, can be
+ignored without missing anything, and never holds up the walk. Best first.
+
+| World | Idea | What it does |
+|---|---|---|
+| Moon | **Touch a jellyfish** | It rings, and a ripple of light runs from animal to animal down the whole avenue. Each rings its own note of the chord |
+| Mountain | **Wipe the ice off the lens** | In the blizzard the view freezes over from the edges. One click wipes a clear streak with a squeaking glove, and it slowly grows back |
+| Island | **Lift a shell to the ear** | The storm goes quiet, and the first bars of Bach play from far inside. Let go, and the storm is back, louder |
+| Moon | **Kick a stone** | It leaves in a long, slow curve and doesn't come down for ten seconds |
+| Mountain | **Shout** | Before the avalanche a call echoes from the other side, and the slope answers. It breaks a moment earlier than it would have |
+| Island | **Ring the ship's bell** | One stroke at the wreck, and lightning strikes the mast |
+| First room | **Knock on the door** | Something knocks back |
 
 ## Open for the next parts
 
-- Today the island (about 24 MB) loads behind the spinner, together with the room, because everything the graphics
-  card builds later stops the walk for up to 1.6 seconds. With the mountain and the moon that would be too long a wait.
-  Their files should download during the walk, and be built in small pieces in the closed room before.
+- Loading, as it is now: every world is built behind the spinner, because everything the graphics card builds later stops the
+  walk. The large pictures of the mountain and the moon come during the walk and replace plain stand-ins.
+
 - Capturing the mouse and the change to full screen can't be tested by a browser without a window. A person has to try them.
 - Nobody has listened to the sound yet. Its loudness, pitches and timing are measured, not heard.

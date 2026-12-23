@@ -13,6 +13,8 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   const steady = taau(picture.getTextureNode('output'), picture.getTextureNode('depth'), picture.getTextureNode('velocity'), camera), sharp = steady.getTextureNode();
   // How much each new picture counts. A flash of lightning needs far more than a quiet evening.
   const fresh = uniform(0.05); steady.currentFrameWeight = fresh;
+  // Counted in the length of the whole view, which is nine kilometres here. The usual value would call nearly everything the same distance.
+  steady.depthThreshold = 0.0003;
   const glow = bloom(sharp, 0.11, 0.65, 1.3), soft = glow.getTextureNode();
   const u = { sunAt: uniform(new THREE.Vector2(0.5, 0.6)), rays: uniform(0), rain: uniform(0), clock: uniform(0), aspect: uniform(1.6), white: uniform(0), frost: uniform(0), black: uniform(0), flash: uniform(new THREE.Color(0, 0, 0)), grade: uniform(0), crisp: uniform(0.5), fresh };
   const grain = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1973)).add(u.clock.mul(60).floor().mod(1024).mul(7919)));
@@ -39,7 +41,7 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
     If(u.rain.greaterThan(0.01), () => { at.addAssign(drops(screenUV)); });
     // Ice grows in from the corners, and bends what is behind it.
     const ice = float(0).toVar(), grown = float(0).toVar();
-    If(u.frost.greaterThan(0.01), () => { const p = screenUV.sub(0.5).mul(vec2(u.aspect, 1)).toConst(), a = texture3D(lumps.box, vec3(p.mul(0.5), 0.31), 0).toConst(), b = texture3D(lumps.box, vec3(p.mul(1.7), 0.77), 0).toConst(); grown.assign(a.g.mul(0.3).add(b.b.mul(0.34))); ice.assign(smoothstep(0.66, 1.02, corner.mul(1.12).add(grown).sub(u.frost.oneMinus().mul(0.55)))); at.addAssign(vec2(b.g.sub(0.45), b.a.sub(0.45)).mul(ice).mul(0.05)); });
+    If(u.frost.greaterThan(0.01), () => { const p = screenUV.sub(0.5).mul(vec2(u.aspect, 1)).toConst(), a = texture3D(lumps.box, vec3(p.mul(0.5), 0.31), 0).toConst(), b = texture3D(lumps.box, vec3(p.mul(1.7), 0.77), 0).toConst(); grown.assign(a.g.mul(0.3).add(b.b.mul(0.34))); ice.assign(smoothstep(0.66, 1.02, corner.mul(1.12).add(grown).sub(u.frost.oneMinus().mul(0.55)))); at.addAssign(vec2(b.g.sub(0.45), b.a.sub(0.45)).mul(ice).mul(0.016)); });
     const texel = vec2(1).div(vec2(sharp.size(0))).toConst(), look = (x, y) => { const c = sharp.sample(at.add(texel.mul(vec2(x, y)))).level(0).rgb.toConst(); return c.div(max(max(c.r, c.g), c.b).add(1)).toConst(); }, colour = look(0, 0).toVar();
     // Upscaling softens. This brings the edges back, but never beyond their neighbours.
     const n = look(0, 1), s = look(0, -1), e = look(1, 0), w = look(-1, 0);

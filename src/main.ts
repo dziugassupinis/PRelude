@@ -73,7 +73,7 @@ async function play(): Promise<void> {
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
   let paused = false;
-  Object.assign(window, { game: { visit, world, screen, ears, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, press: (key: string, down: boolean) => { if (down) held.add(key); else held.delete(key); }, touch: () => { react(visit.touch()); }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
+  Object.assign(window, { game: { visit, world, screen, ears, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, press: (key: string, down: boolean) => { if (down) held.add(key); else held.delete(key); }, touch: () => { react(visit.touch()); }, /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
     const index = CHAPTERS.findIndex(({ id }) => id === chapter); await Promise.resolve();
     visit.start(); screen.title('gone'); screen.hint(false);
     for (const [i, place] of world.places) if (i < index) { place.object.visible = false; if (!world.origins[i]) world.origins[i] = world.origins[i - 1]!.clone(); }
@@ -81,7 +81,7 @@ async function play(): Promise<void> {
     body.x = 0; body.z = z ?? -3.2; body.yaw = yaw; body.pitch = pitch; world.jumped(journey);
     if (story > 0) { react([{ type: 'unfolding', chapter: CHAPTERS[index]!.id }]); Object.assign(journey, { phase: 'outside', since: 20, story }); }
     for (let i = 0; i < 90; i++) { world.update(1 / 30, journey, body); } world.exposure = world.mood.exposure;
-  }, forward(seconds: number, until?: () => boolean) { for (let t = 0; t < seconds && !until?.(); t += 1 / 30) advance(1 / 30); } } });
+  }, /** Moves the walk ahead without drawing it. */ forward(seconds: number, until?: () => boolean) { for (let t = 0; t < seconds && !until?.(); t += 1 / 30) advance(1 / 30); } } });
   await world.prepare(journey, body);
   if (gaveUp) return;
   advance(1 / 60); world.render(); last = due = performance.now();

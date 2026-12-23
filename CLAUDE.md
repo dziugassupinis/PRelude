@@ -8,14 +8,15 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
 - `pnpm check`: types, lint, unit tests and browser tests. Must pass before a task is done.
   The browser tests run against the production build, which has strict security rules that `pnpm dev` leaves out.
   Don't start two browser test runs at once: both rebuild `dist/`.
-- `scripts/sheet.sh evening wreck wave`: after every change to the look, with `pnpm dev` running.
+- `scripts/sheet.sh evening slide squid`: after every change to the look, with `pnpm dev` running.
   Then look at `shots/sheet.png`. The moments are listed in `scripts/look.ts`.
 - `node scripts/cost.ts`: after every change to a world. A picture may take 13 ms at most on the M2 Max.
-- `node scripts/smooth.ts start|island|storm`: after every change to what is loaded or shown. Both lists have to be empty.
+- `node scripts/smooth.ts start|island|storm|mountain|night|moon|sky`: after every change to what is loaded or shown, for the parts it touches.
+  Both lists have to be empty.
 - `node scripts/seams.ts`: after every change to doors, bounds or walking. Prints the biggest jump of the eye and the door
-  on the way through both doors. The eye may move 9 cm per picture at most, a door 3 degrees (6 when it flies open for a runner), and before the title only the spinner may show.
+  on the way through every door. The eye may move 9 cm per picture at most, a door 3 degrees (6 when it flies open for a runner), and before the title only the spinner may show.
 - `node scripts/listen.ts`: after every change to the sound. Records a whole walk, prints how loud it is
-  and draws it to `shots/walk.png`. `WAIT=14` stands still in the first room first.
+  and draws it to `shots/walk.png`. `WAIT=14` stands still in the first room first, `FROM=moon` with `90` records only the end.
 - Run `cost`, `smooth`, `seams` and `listen` one at a time, because they share the graphics card.
 
 ## Rules
@@ -25,8 +26,8 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
 2. `core/` is pure. Time arrives as `dt`. Effects use `chance()` from `adapters/time/luck.ts`,
    never `Math.random`.
 3. The world, the screen and the sound show the journey and decide nothing.
-4. Numbers that change the feel live in `core/tuning.ts`, the island's in `core/island.ts`,
-   the music's in `core/score.ts`.
+4. Numbers that change the feel live in `core/tuning.ts`, those of a world in `core/island.ts`, `core/mountain.ts`
+   and `core/moon.ts`, the music's in `core/score.ts`.
 5. Links and forms are untrusted. Read them through `core/invitation.ts` and `core/pr-ref.ts`,
    and put them on screen as text, never as HTML.
 6. Nothing before the last room mentions a pull request: no word, no title, no address, no link preview.
@@ -39,7 +40,9 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
 11. Everything is built and drawn once in `prepare()`, behind the spinner. Every lamp stays on stage, dark
     when not needed, because a different number of lamps makes the graphics card build everything again.
 12. Own shaders use `outputNode`, not `fragmentNode`. Soft sprites go through `glowing()`. Otherwise
-    the smoothing over time smears them.
+    the smoothing over time smears them. A shape that is bent in its shader has to set `positionPrevious` too, and
+    a see-through one that moves needs `trace()`, or it leaves specks behind.
+    Pictures that come later go through `pictureLater()` or `surfaceLater()`, and are fetched by `fetchLater()`.
 13. Scans, notes and recordings are CC0 or public domain, and are listed in the two `CREDITS.md` files.
     Change them in `scripts/assets.ts` and `scripts/sounds.ts`, never by hand.
 14. The repository is public. No company names, tokens or internal rules.

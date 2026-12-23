@@ -25,17 +25,18 @@ const FREE = 4.1;
 
 export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, breath, lumps }: Loan): Promise<Place> {
   const snowy = { snow: surfaceLater('mountain/snow_02', [226, 231, 240, 255]), rock: surfaceLater('mountain/rock_face_03', [128, 110, 90, 255]) }, disc = pictureLater('mountain/moon_nasa.webp', [120, 120, 118, 255], true);
-  const [shape, ring, cliff, boulder] = await Promise.all([workOut('mountain'), workOutPeaks(), model('island/coastal_cliff_04'), model('island/coast_rocks_05')]);
+  const [shape, later, ring, cliff, boulder] = await Promise.all([workOut('mountain'), workOut('mountain', true), workOutPeaks(), model('island/coastal_cliff_04'), model('island/coast_rocks_05')]);
   await breath();
   const heavens = buildHeavens(lumps, disc), air = buildMountainAir(lumps, shape, wisp, heavens); await breath();
-  const snow = buildSnow(air, shape, ring, snowy), vault = buildVault(air); await breath();
+  const snow = buildSnow(air, shape, later, ring, snowy), vault = buildVault(air); await breath();
   const flakes = buildFlakes(air); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight: air.sky, lamps: air.lamps, frosty: true }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight: air.sky }, { alone: true });
 
   const object = new THREE.Group(), outside = new THREE.Group(), doorAt = new THREE.Vector3(MOUNTAIN.door.x, groundAt(MOUNTAIN.door.x, MOUNTAIN.door.z) + 0.05, MOUNTAIN.door.z); object.name = 'mountain'; door.object.position.copy(doorAt);
+  /** What only stands in the storm. */ const storm: THREE.Object3D[] = [];
   for (const one of [cliff, boulder]) air.snowed(one);
   const put = (what: THREE.Object3D, x: number, z: number, sink: number, turn: number, size: number) => { what.position.set(x, groundAt(x, z) - sink * size, z); what.rotation.y = turn; what.scale.setScalar(size); outside.add(what); };
-  for (const [which, x, z, sink, turn, size] of [[cliff, -40, -16, 8, 1.9, 1.8], [cliff, 27, -30, 11, -1.4, 1.4], [boulder, -7.4, -11, 0.62, 1, 1.7], [boulder, 7.6, -37, 0.62, 2, 1.5], [boulder, -9.4, -30, 0.62, 4.4, 2.6], [boulder, -8.6, -57, 0.62, 0.3, 2.1], [boulder, 7.2, -66, 0.62, 5.6, 1.6], [boulder, -7.4, -86, 0.62, 3, 2.2], [boulder, 7.9, -99, 0.62, 4, 1.8], [boulder, -3.2, -118, 0.62, 5, 1.2], [boulder, 9.2, -124, 0.62, 0.4, 2], [boulder, -2.6, -137, 0.62, 2.6, 1.5], [boulder, 7.8, -138, 0.62, 1.5, 1.7]] as const) put(which.clone(), x, z, sink, turn, size);
+  for (const [which, x, z, sink, turn, size] of [[cliff, -40, -16, 8, 1.9, 1.8], [cliff, 27, -30, 11, -1.4, 1.4], [boulder, -7.4, -11, 0.62, 1, 1.7], [boulder, 7.6, -37, 0.62, 2, 1.5], [boulder, -9.4, -30, 0.62, 4.4, 2.6], [boulder, -8.6, -57, 0.62, 0.3, 2.1], [boulder, 7.2, -66, 0.62, 5.6, 1.6], [boulder, -7.4, -86, 0.62, 3, 2.2], [boulder, 7.9, -99, 0.62, 4, 1.8], [boulder, -3.2, -118, 0.62, 5, 1.2], [boulder, 9.2, -124, 0.62, 0.4, 2], [boulder, -2.6, -137, 0.62, 2.6, 1.5], [boulder, 7.8, -138, 0.62, 1.5, 1.7]] as const) { const one = which.clone(); put(one, x, z, sink, turn, size); if (which === cliff) storm.push(one); }
   outside.add(vault.object, snow.object, flakes.object, door.object); object.add(room.object, outside);
 
   const { slabs } = room, torn = { roof: slabs.roof, right: slabs.right, far: slabs.far, left: slabs.left, back: slabs.backShut }, homes = new Map(Object.entries(torn).map(([name, one]) => [name, one.position.clone()]));
@@ -81,7 +82,7 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
       shake *= Math.exp(-dt * 3.4);
       flakes.update(dt, body, camera, opened ? 1 : smooth(1, 3, time));
       // Slowly at first, then faster and faster.
-      const k = now.slide ** 1.12; u.sliding.value = Number(now.slide > 0 && story < SLIDE.hits + 0.9); if (now.slide <= 0) { u.aim.value = body.z - 16; u.level.value = eye + 3; } u.front.value = -205 + k * 222; u.size.value = 19 + 8 * k; u.rolled.value += dt * (5 + 10 * now.slide); vault.update(camera.position); snow.peaks.visible = night;
+      const k = now.slide ** 1.12; u.sliding.value = Number(now.slide > 0 && story < SLIDE.hits + 0.9); if (now.slide <= 0) { u.aim.value = body.z - 16; u.level.value = eye + 3; } u.front.value = -205 + k * 222; u.size.value = 19 + 8 * k; u.rolled.value += dt * (5 + 10 * now.slide); vault.update(camera.position); snow.turn(night); for (const one of storm) one.visible = !night;
 
       // The light keeps close in the storm. In the clear night it goes further ahead.
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside'); const far = mix(mix(5.6, 9, smooth(SLIDE.lull, SLIDE.lull + 4, story)), 10.5, now.night);

@@ -12,13 +12,14 @@ export const MOUNTAIN = {
 
 export const pathX = (z: number): number => { const t = smooth(-10, MOUNTAIN.door.z, z); return Math.sin(t * Math.PI * 1.5) * -5 * (1 - t) + MOUNTAIN.door.x * smooth(-76, MOUNTAIN.door.z + 8, z); };
 
-export function groundAt(x: number, z: number): number {
-  const d = x - pathX(Math.max(-150, Math.min(-3, z))), away = Math.abs(d), summit = smooth(-70, -112 - away * 0.55, z), climb = mix(0, MOUNTAIN.top, smooth(-9, -120, z) * 0.55 + smooth(-40, -122, z) * 0.45);
+/** `after` the avalanche the whole flank is gone, and the way runs along a free ridge. Nothing changes where the player can walk. */
+export function groundAt(x: number, z: number, after = false): number {
+  const d = x - pathX(Math.max(-150, Math.min(-3, z))), away = Math.abs(d), summit = Math.max(smooth(-70, -112 - away * 0.55, z), after ? smooth(7, 20, away) : 0), climb = mix(0, MOUNTAIN.top, smooth(-9, -120, z) * 0.55 + smooth(-40, -122, z) * 0.45);
   // Behind the room and behind the summit it goes down as well.
   const ends = -22 * smooth(8, 70, z) - 70 * smooth(-142, -230, z), fall = Math.max(0, away - 6) ** 1.22 * 0.62;
   const flank = (smooth(6.5, 26, away) * 4 + Math.max(0, away - 14) ** 1.12 * 0.255 + smooth(108, 142, away) * 44) * (1 - summit) - fall * summit, side = d < 0 ? flank : -fall * mix(0.85, 1, summit);
   // The slope of the avalanche is open and even. Everywhere else is rougher.
-  const wild = smooth(9, 42, away), open = d < 0 ? smooth(-18, -38, z) * (1 - smooth(-104, -132, z)) : 0, rock = (hills(x * 0.031 + 3, z * 0.031 - 8, 5) * 17 * wild + Math.abs(hills(x * 0.012, z * 0.02 + 3, 3)) * 34 * smooth(24, 90, away)) * (1 - 0.78 * open), near = smooth(2.6, 10, Math.hypot(x, z + 3.2));
+  const wild = smooth(9, 42, away), open = d < 0 && !after ? smooth(-18, -38, z) * (1 - smooth(-104, -132, z)) : 0, rock = (hills(x * 0.031 + 3, z * 0.031 - 8, 5) * 17 * wild + Math.abs(hills(x * 0.012, z * 0.02 + 3, 3)) * 34 * smooth(24, 90, away)) * (1 - 0.78 * open), near = smooth(2.6, 10, Math.hypot(x, z + 3.2));
   const drifts = hills(x * 0.07 + 1, z * 0.05, 4) * 1.15 * near * mix(0.4, 1, smooth(2, 9, away)), carved = hills(x * 0.5, z * 0.16 + 5, 3) * 0.11 * near;
   const height = climb + ends + side + rock + drifts + carved, beside = Math.max(Math.abs(x) - 2.9, -7 - z, z - 0.6), bed = smooth(3.2, 0, beside);
   const door = smooth(5.5, 1.6, Math.hypot(d, z - MOUNTAIN.door.z));

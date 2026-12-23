@@ -66,12 +66,14 @@ export function buildJellies(air: MoonAir) {
 
   return {
     object, all,
-    update(dt: number, sky: MoonSky, jumped: boolean): void {
+    update(dt: number, sky: MoonSky, jumped: boolean, body: { readonly x: number; readonly z: number }): void {
       clock += dt; if (jumped) fresh = true; wave.value = sky.path * 0.8;
       for (const [i, one] of all.entries()) {
         const awake = smooth(one.wakes * 0.6, one.wakes * 0.6 + 0.4, sky.jellies), lined = smooth(one.joins, one.joins + 0.42, sky.path), t = clock * 0.05 + one.turns, floor = groundAt(one.home.x, one.home.z);
         free.set(one.home.x + Math.sin(t * 2.1) * 7 + Math.sin(t * 5.3) * 1.6, floor - 3 + awake * (one.high + 3) + Math.sin(t * 6.1) * 1.2, one.home.z + Math.cos(t * 1.7) * 7 + Math.cos(t * 4.7) * 1.6);
         goal.copy(one.lane); goal.x += Math.sin(t * 7.3) * 0.16; goal.y += Math.sin(t * 9.1) * 0.2 + Math.sin(lined * Math.PI) * 5; free.lerp(goal, lined);
+        // They make way for whoever comes close, and rise a little.
+        { const side = Math.sign(one.lane.x - pathX(one.lane.z)), dx = free.x - body.x + side * 0.5, dz = free.z - body.z, away = Math.hypot(dx, dz) + 0.001, room = away > 3 ? 0 : (3 - away) * smooth(8, 4.5, free.y - groundAt(free.x, free.z)); free.x += dx / away * room; free.z += dz / away * room * 0.6; free.y += room * 0.35; }
         was[i]!.copy(at[i]!); wasUp[i]!.copy(up[i]!);
         one.beat += dt * one.rate * 2 * (1 + Math.sin(lined * Math.PI) * 0.7); free.y -= Math.cos(one.beat) * 0.13 * one.size;
         if (fresh) one.speed.set(0, 0, 0); else if (dt > 0) one.speed.lerp(lean.subVectors(free, one.now).divideScalar(dt), Math.min(1, dt * 1.5));
