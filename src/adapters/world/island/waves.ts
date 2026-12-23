@@ -2,10 +2,11 @@
 /**
  * A real sea, made of thousands of waves at once. Wind says how strong each wave is, physics says
  * how fast it runs, and a Fourier transform on the graphics card adds them all up, for three
- * sizes of water: swell, waves and ripples.
+ * sizes of water: swell, waves and ripples. Where a wave folds over it leaves foam, which stays on
+ * the water, drifts with the wind, spreads and slowly dissolves.
  */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, instancedArray, instanceIndex, textureStore, uvec2, vec2, vec4, float, uint, cos, sin, sqrt, max, mix, select, tanh } from 'three/tsl';
+import { Fn, uniform, instancedArray, instanceIndex, textureStore, uvec2, vec2, vec4, float, uint, cos, sin, sqrt, clamp, exp, max, mix, select, smoothstep, tanh } from 'three/tsl';
 
 const N = 256, LOG = 8, G = 9.81;
 /** Metres each of the three covers before it repeats. Uneven, so the repeats never line up. */
@@ -29,8 +30,11 @@ function spectrum(wind: number, along: readonly [number, number], chance: () => 
   return out;
 }
 
+/** Per size of water: how far it has to fold before foam is born (on a fair day one point in a hundred gets beyond 0.21, 0.37 and 0.51), how fast that goes, and how many seconds the foam stays. Large waves leave the most. */
+const FOAM = [{ from: 0.3, full: 0.46, stays: 6 }, { from: 0.35, full: 0.5, stays: 4 }, { from: 0.5, full: 0.66, stays: 1.4 }] as const;
+
 export function buildWaves() {
-  const u = { clock: uniform(0), /** 0 a fair day, 1 a storm. */ storm: uniform(0), choppy: uniform(1.15) };
+  const u = { clock: uniform(0), /** 0 a fair day, 1 a storm. */ storm: uniform(0), choppy: uniform(1.15), /** Seconds since the picture before. None while time stands still. */ passed: uniform(0), /** Which half of the memory is the older one. */ turn: uniform(0, 'uint') }; let before = 0;
   let seed = 7; const chance = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const along = [0.18, 0.984] as const, calm = spectrum(5.2, along, chance, [1.1, 1.25, 1.2]); seed = 7; const wild = spectrum(13.5, along, chance, [1, 1.1, 1.2]);
   const start = new Float32Array(COUNT * 4); for (let i = 0; i < COUNT; i++) start.set([calm[i * 2]!, calm[i * 2 + 1]!, wild[i * 2]!, wild[i * 2 + 1]!], i * 4);
@@ -62,12 +66,19 @@ export function buildWaves() {
       to0.element(instanceIndex).assign(from0.element(p).add(turned(from0.element(q)))); to1.element(instanceIndex).assign(from1.element(p).add(turned(from1.element(q))));
     })().compute(COUNT, [64]));
   }
-  const finish = SPANS.map((_, c) => Fn(() => {
+  /** Foam of the picture before and of this one. */
+  const foam = instancedArray(COUNT * 2, 'float');
+  const finish = SPANS.map((span, c) => Fn(() => {
     const i = instanceIndex.add(c * N * N), at = uvec2(instanceIndex.mod(N), instanceIndex.div(N)), one = a0.element(i).toConst(), two = a1.element(i).toConst(), l = u.choppy;
     // Where water is pushed together it folds over, and that is where foam is born.
     const fold = float(1).add(two.z.mul(l)).mul(float(1).add(two.w.mul(l))).sub(one.w.mul(l).mul(one.w.mul(l)));
-    textureStore(moves[c], at, vec4(one.x.mul(l), one.z, one.y.mul(l), fold)).toWriteOnly(); textureStore(leans[c], at, vec4(two.x, two.y, two.z.mul(l), two.w.mul(l))).toWriteOnly();
+    // Foam lies on the water, so it goes where the water goes. On top of that the wind pushes it, and it spreads a little.
+    const { from, full, stays } = FOAM[c]!, old = u.turn.mul(COUNT).add(c * N * N).toConst(), fresh = u.turn.oneMinus().mul(COUNT).add(c * N * N), was = (x, y) => foam.element(old.add(at.y.add(N + y).mod(N).mul(N)).add(at.x.add(N + x).mod(N)));
+    const push = u.passed.mul(u.storm.mul(0.9).add(0.25)).mul(N / span).min(0.4).toConst(), here = was(0, 0).toConst(), drifted = here.add(was(0, -1).sub(here).mul(push)).add(was(-1, 0).sub(here).mul(push.mul(0.18))).add(was(1, 0).add(was(-1, 0)).add(was(0, 1)).add(was(0, -1)).mul(0.25).sub(here).mul(u.passed.mul(0.7).min(0.2))).toConst();
+    const born = smoothstep(from, full, fold.oneMinus().add(u.storm.mul(0.015))).toConst(), now = clamp(max(drifted.mul(exp(u.passed.div(u.storm.mul(0.25).add(1).mul(stays)).negate())), mix(drifted, born, u.passed.mul(7).min(1))), 0, 1).toConst();
+    foam.element(fresh.add(instanceIndex)).assign(now);
+    textureStore(moves[c], at, vec4(one.x.mul(l), one.z, one.y.mul(l), now)).toWriteOnly(); textureStore(leans[c], at, vec4(two.x, two.y, two.z.mul(l), two.w.mul(l))).toWriteOnly();
   })().compute(N * N, [64]));
-  return { u, moves, leans, update(renderer: THREE.WebGPURenderer): void { renderer.compute([begin, ...steps, ...finish]); } };
+  return { u, /** The fourth number is the foam. */ moves, leans, update(renderer: THREE.WebGPURenderer): void { const now = u.clock.value as number; u.passed.value = Math.max(0, Math.min(0.1, now - before)); before = now; u.turn.value = 1 - (u.turn.value as number); renderer.compute([begin, ...steps, ...finish]); } };
 }
 export type Waves = ReturnType<typeof buildWaves>;

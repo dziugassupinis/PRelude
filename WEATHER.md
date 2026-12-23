@@ -19,6 +19,11 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   receding 7.7, still 7.6, storm 7.9, wave 8.1 ms.
   Learned: puddles have to lie level, or everything in them swirls. Searching on wet sand between the puddles cost 0.4 ms more and nobody could see it.
   Under the great wave the ground got darker, because the puddles now show the wave and not a sky that isn't there. To be balanced in step 5.
+- [x] **2. Foam that stays.** In `waves.ts`: a memory per wave size, born where the water folds, pushed by the wind, spreading, dissolving after 1.4 to 6 seconds. It is written
+  into the fourth number of `moves`, where only the folding stood, so `sea.ts` needs no extra picture. `lace()` tears it apart. Costs too little to measure. It needs no smaller
+  size: it lies in the same small pictures as the waves.
+  Learned: the waves fold far less than expected. On a fair day only one point in a hundred gets beyond 0.21, 0.37 and 0.51 (swell, waves, ripples). Thresholds have to come
+  from reading the numbers back, not from guessing. Foam that is only white looks like paint, so `lace()` also gives it hollows.
 
 ## How much room there is
 
