@@ -76,7 +76,9 @@ export function buildSkylight(noise: Lumps) {
       If(left.lessThan(0.012), () => { Break(); });
     });
     const away = far.div(max(weight, 0.0001)).toConst(), veil = exp(away.mul(mix(float(-0.022), float(-0.05), u.storm))).toConst(), haze = behind.mul(mix(float(1), float(0.14), u.storm)).add(vec3(0.1, 0.14, 0.165).mul(u.storm)).toConst();
-    const cloud = glow.mul(veil).add(haze.mul(weight).mul(veil.oneMinus())).toConst();
+    // Close to the sun a cloud would burn out into a white patch. Film keeps its shape there, so this does too.
+    const shown = glow.div(max(glow.r, max(glow.g, glow.b)).mul(0.36).mul(u.storm.oneMinus()).add(1)).toConst();
+    const cloud = shown.mul(veil).add(haze.mul(weight).mul(veil.oneMinus())).toConst();
     return vec4(behind.mul(mix(float(1), float(0.12), u.storm)).mul(left).add(cloud), weight.mul(veil));
   });
 

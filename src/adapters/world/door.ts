@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform, uv, vec2, vec3, float, normalMap, lights, mix, smoothstep, positionLocal, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUNING } from '../../core/tuning.ts';
+import { contact } from './contact.ts';
 import type { Surface } from './load.ts';
 import type { Portal } from './portal.ts';
 import { GLOW } from './room.ts';
@@ -31,7 +32,7 @@ export function buildDoor(look: DoorLook, options: { alone: boolean }) {
   const object = new THREE.Group(), leaf = new THREE.Group(), u = { fill: uniform(0.004), glow: uniform(1), strip: uniform(1) };
   const finish = (material: THREE.MeshStandardNodeMaterial, albedo, roughness, behind: boolean) => {
     material.colorNode = albedo; material.roughnessNode = roughness; material.envNode = vec3(0); material.lightsNode = lights(look.lamps); material.fog = false;
-    material.emissiveNode = look.skylight ? look.skylight.glow({ albedo, roughness, ao: float(1), metal: material.metalnessNode }) : albedo.mul(vec3(0.8, 0.82, 1)).mul(u.fill).mul(normalWorld.y.mul(0.75).add(normalWorld.x.mul(0.45)).add(0.6).max(0.05));
+    material.emissiveNode = look.skylight ? look.skylight.glow({ albedo, roughness, ao: contact(), metal: material.metalnessNode }) : albedo.mul(contact()).mul(vec3(0.8, 0.82, 1)).mul(u.fill).mul(normalWorld.y.mul(0.75).add(normalWorld.x.mul(0.45)).add(0.6).max(0.05));
     if (behind) material.maskNode = look.portal.through(float(1), true);
     return material;
   };

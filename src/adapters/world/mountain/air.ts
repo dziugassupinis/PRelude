@@ -33,8 +33,8 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
     const left = float(1).toVar(), glow = vec3(0).toVar(), edge = u.front.add(42).toConst(), pace = dir.xz.dot(DOWN).toConst(), start = select(along(from).greaterThan(edge), select(pace.lessThan(-0.001), edge.sub(along(from)).div(pace.min(-0.001)), float(1e5)), float(0)).toConst(), end = min(far, start.add(230)).toConst();
     If(end.greaterThan(start.add(0.5)), () => {
       const span = end.sub(start).toConst(), jitter = hash(screenCoordinate.x.add(screenCoordinate.y.mul(2371)).add(u.clock.mul(60).floor().mod(512).mul(7919))).toConst(), last = start.toVar(), lamp = vec3(0.34, 0.86, 0.38).normalize();
-      Loop(22, ({ i }) => {
-        const n = float(i).add(jitter).div(22).toConst(), t = start.add(span.mul(n.mul(0.45).add(n.mul(n).mul(0.55)))).toConst(), dt = t.sub(last).toConst(), p = from.add(dir.mul(t)).toConst(); last.assign(t);
+      Loop(17, ({ i }) => {
+        const n = float(i).add(jitter).div(17).toConst(), t = start.add(span.mul(n.mul(0.45).add(n.mul(n).mul(0.55)))).toConst(), dt = t.sub(last).toConst(), p = from.add(dir.mul(t)).toConst(); last.assign(t);
         const here = powder(p, float(1)).toConst();
         If(here.greaterThan(0.01), () => {
           const over = powder(p.add(lamp.mul(u.size.mul(0.3))), float(0)).toConst(), lit = exp(over.mul(-2.9)).mul(0.8).add(here.oneMinus().mul(0.12)).add(0.06).clamp(0, 1), light = mix(vec3(u.lower).mul(0.62), vec3(u.upper).mul(2.45), lit).toConst(), haze = exp(t.mul(u.haze).negate()).toConst();

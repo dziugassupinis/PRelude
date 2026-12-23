@@ -95,7 +95,7 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
       wisp.intensity = 7 * mix(1, 0.6, inside) * mix(0.15, 1, shown); room.u.orb.value = 9 * (1 - smooth(1.3, 2.4, opened ? since : 0)); room.u.fill.value = 0.02 * (1 - (room.u.open.value as number)); halo.value = mix(1, night ? 0.5 : 1.25, inside); door.u.strip.value = 1 + (1 - shown) * 1.6;
 
       const roar = smooth(0.12, 1, now.slide) ** 1.6 * (1 - smooth(SLIDE.hits + 0.5, SLIDE.hits + 3, story));
-      Object.assign(mood, {
+      Object.assign(mood, { corners: night || story < SLIDE.breaks,
         exposure: !opened ? 1.05 : night ? 1.55 : mix(mix(1.05, 0.88, inside), 1.12, smooth(SLIDE.lull, SLIDE.lull + 5, story)), adapts: night ? 3 : 1.4, rain: 0, grade: night ? 0.25 : mix(0.2, 0.75, inside), wisp: light, hurry: opened && since < 6 ? 2.4 : 1.3, white: now.white, frost: calm ? 0 : (opened ? smooth(1.8, 5, since) : 0) * mix(0.16, 0.85, now.snow) * (1 - 0.75 * now.night),
         sudden: now.white * (1 - now.white) * 2, shake: shake + roar * 0.95 + (opened && since < 5 ? 0.34 * smooth(0.2, 1.4, since) * (1 - smooth(3.6, 5, since)) : 0) + now.snow * 0.05 * inside,
       });

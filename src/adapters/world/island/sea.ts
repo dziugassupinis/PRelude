@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What the sea looks like: clear at the shore, deep blue-green outside, foam where waves break, and the wall of water at the end. */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, abs, attribute, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, refract } from 'three/tsl';
+import { Fn, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, abs, attribute, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, refract, positionPrevious } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import { glowing } from '../glowing.ts';
@@ -46,7 +46,8 @@ export function buildSea(air: Air, waves: Waves, floorLook: Surface) {
     const xz = positionLocal.xz.add(w.eye).toConst(); rest.assign(xz);
     const depth = u.sea.sub(groundAt(xz)).toConst(), far = length(positionLocal.xz).toConst(), keep = calmed(depth, far), moved = vec3(0).toVar();
     read(waves.moves, xz, float(0)).forEach((one, i) => moved.addAssign(one.xyz.mul(keep[i])));
-    return vec3(xz.x.add(moved.x), u.sea.add(moved.y).add(swash(xz).mul(smoothstep(5, 0.4, depth))), xz.y.add(moved.z));
+    // Water moves too slowly to matter to the steady camera, but it has to know that the sheet follows the player and the water doesn't.
+    const now = vec3(xz.x.add(moved.x), u.sea.add(moved.y).add(swash(xz).mul(smoothstep(5, 0.4, depth))), xz.y.add(moved.z)).toConst(); positionPrevious.assign(now); return now;
   })();
   const shade = Fn(() => {
     const far = length(cameraPosition.sub(positionWorld)).toConst(), still = u.sea.sub(groundAt(rest)).toConst(), depth = here.y.sub(groundAt(here.xz)).toConst(), keep = calmed(still, far), lean = vec4(0).toVar(), fold = float(0).toVar();
@@ -75,7 +76,7 @@ export function buildSea(air: Air, waves: Waves, floorLook: Surface) {
     side.assign(vec4(attribute('tangentAcross', 'vec3'), p.x));
     const at = vec3(p.x, u.sea.add(p.y.mul(tall)), w.at.add(back).add(p.z.sub(lip.mul(curl.oneMinus()).mul(0.24)).mul(max(tall, 6)))).toConst(), sample = vec2(p.x, side.z.mul(170).sub(u.clock.mul(5))).toConst();
     const moved = texture(waves.moves[1], sample.div(SPANS[1]), 0).xyz.mul(1.5).add(texture(waves.moves[0], sample.div(SPANS[0]), 0).xyz.mul(0.5)).toConst();
-    return at.add(moved.mul(smoothstep(0.02, 0.2, w.rise)));
+    const now = at.add(moved.mul(smoothstep(0.02, 0.2, w.rise))).toConst(); positionPrevious.assign(now); return now;
   })();
   front.outputNode = Fn(() => {
     const x = side.w, along = side.z, sample = vec2(x, along.mul(170).sub(u.clock.mul(5))).toConst(), l1 = texture(waves.leans[1], sample.div(SPANS[1])).toConst(), l2 = texture(waves.leans[2], sample.div(SPANS[2] * 1.7)).toConst(), base = normalize(vec3(0, side.x, side.y.negate())).toConst();

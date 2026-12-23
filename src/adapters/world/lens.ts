@@ -2,6 +2,7 @@
 /** What the camera adds: a steady, sharp picture from a smaller one, glow, sun rays, rain on the glass, film colours. */
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, pass, mrt, output, velocity, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, min, hash, screenCoordinate, renderOutput, clamp, luminance, length, fract, floor, sin, abs, texture3D } from 'three/tsl';
+import { buildContact } from './contact.ts';
 import type { Lumps } from './lumps.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
@@ -70,5 +71,6 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   /** A print from the film: deeper blacks, richer colour. */
   const print = Fn(() => { const c = renderOutput(composed, toneMapping, outputColorSpace).rgb.clamp(0, 1).toConst(), steep = mix(c, c.mul(c).mul(c.mul(-2).add(3)), 0.5).toConst(), grey = luminance(steep).toConst(); return vec4(mix(vec3(grey), steep, 1.22).add(grain.sub(0.5).mul(0.013)), 1); });
   pipeline.outputNode = print();
-  return { pipeline, picture, steady, u };
+  const corners = buildContact(picture, camera);
+  return { pipeline, picture, steady, u, corners, /** `corners` can go where the air is so thick that nobody sees them. */ render(clear = true): void { pipeline.render(); corners.update(renderer, clear); } };
 }

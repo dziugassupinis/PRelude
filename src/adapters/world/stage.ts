@@ -57,7 +57,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
   function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; lensFov = camera.aspect > 1.4 ? 62 : 70; camera.fov = lensFov; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
   addEventListener('resize', resize); resize(); host.append(renderer.domElement);
 
-  const mood: Mood = { exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0, white: 0, frost: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
+  const mood: Mood = { corners: true, exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0, white: 0, frost: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
   const current = (journey: Journey) => places.get(journey.index)!;
   let noises: Noise[] = []; const tell = (noise: Noise) => { noises.push(noise); };
   const api = {
@@ -111,7 +111,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       camera.rotation.set(body.pitch + sy * 0.008 + Math.sin(foot * 2) * 0.0011 * bob * quiet, body.yaw + sx * 0.008, sway + sx * 0.005 + Math.sin(foot) * 0.0016 * bob * quiet, 'YXZ');
       camera.updateMatrixWorld();
 
-      wisp.u.power.value = 1; mood.white = mood.frost = 0;
+      wisp.u.power.value = 1; mood.white = mood.frost = 0; mood.corners = true;
       place.update(now, mood);
       const next = places.get(journey.index + 1);
       if (next?.object.visible) { next.room.u.orb.value = 9; next.room.u.fill.value = 0.02; wisp.lamp.intensity = 7; }
@@ -147,7 +147,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       for (const place of places.values()) { place.prepare?.(renderer, now); await breath(); }
       showAll();
       await lens.picture.compileAsync(renderer); await breath();
-      for (let i = 0; i < 2; i++) { showAll(); lens.pipeline.render(); await breath(); }
+      for (let i = 0; i < 2; i++) { showAll(); lens.render(); await breath(); }
       await (renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone();
       for (const one of hidden) one.visible = false; for (const one of culled) one.frustumCulled = true;
     },
@@ -155,7 +155,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     jumped(journey: Journey): void { for (let i = 1; i <= journey.index; i++) settle(i); before.length = 0; portal.set(null); const at = origins[journey.index]!; wisp.jump(at.x, at.y + 1.5, at.z - 4.1); },
     /** Fetches the pictures of the worlds that come later. */
     fetchLater: () => fetchLater((texture) => { renderer.initTexture(texture); }),
-    render(): void { lens.pipeline.render(); },
+    render(): void { lens.render(mood.corners); },
     /** How many of the picture's points are really drawn. The rest is worked out from the frames before. */
     get scale(): number { return scale; }, set scale(value: number) { scale = value; lens.picture.setResolutionScale(scale); },
     get exposure(): number { return exposure; }, set exposure(value: number) { exposure = value; },

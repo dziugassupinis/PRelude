@@ -62,7 +62,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   const mass = 1 / (sunAt.y + 0.506 * (Math.asin(sunAt.y) * 180 / Math.PI + 6.08) ** -1.636);
   SUN.setRGB(...[5.802, 13.558, 33.1].map((ray, i) => Math.exp(-(ray * 8 + 5.2 * 1.2 + [0.65, 1.881, 0.085][i]! * 15) * 1e-3 * mass)) as [number, number, number]);
   const surfaceAt = (x: number, z: number): number => { const y = groundAt(x, z); if (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1) return 0; if (landed.has('far') && Math.abs(x) < half && z <= -length && z > -length - height) return Math.max(y, 0.0) ; return y; };
-  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false, listened = false; const bolt = new THREE.Vector3();
+  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false, listened = false, turn = false; const bolt = new THREE.Vector3();
   /** Lightning, and the thunder that follows it to where the player stands. */
   const strike = ({ body, tell }: Moment, x: number, y: number, z: number, size: number) => { weather.strike(x, y, z, size); const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz); tell({ kind: 'thunder', far, side: (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far, size }); };
 
@@ -79,7 +79,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
     update(moment, mood) {
       const { dt, clock, journey, body, camera, origin, calm, tell } = moment, /** The time that passes for everything but the player and the light. */ flows = dt * (1 - journey.still);
       const { story, since, phase } = journey, now = islandWeather(story), opened = phase !== 'inside', { u } = air;
-      u.clock.value += flows; u.still.value = smooth(0, 1, journey.still); (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, flows * 0.25);
+      u.clockBefore.value = u.clock.value; u.clock.value += flows; u.still.value = smooth(0, 1, journey.still); (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, flows * 0.25);
       Object.assign(skylight.u.storm, { value: now.storm }); skylight.u.cover.value = mix(0.56, 1, smooth(8, 32, story)); skylight.u.haze.value = mix(0.0011, 0.0024, now.storm);
       waves.u.clock.value += flows; waves.u.storm.value = now.storm;
 
@@ -98,7 +98,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
 
       // Sunlight comes from the evening and leaves with the clouds.
       const clear = (1 - smooth(14, 27, story)) ** 1.4;
-      air.sun.color.copy(SUN); air.sun.intensity = 15 * clear * 0.62; air.sun.shadow.autoUpdate = clear > 0.01;
+      air.sun.color.copy(SUN); air.sun.intensity = 15 * clear * 0.62; /* Shadows this slow only need every second picture, and the trees are many. */ air.sun.shadow.autoUpdate = false; turn = !turn; if (turn && clear > 0.01) air.sun.shadow.needsUpdate = true;
       const step = 68 / 3072 * 8; air.sun.target.position.set(Math.round((origin.x + body.x - Math.sin(body.yaw) * 14) / step) * step, origin.y, Math.round((origin.z + body.z - Math.cos(body.yaw) * 14) / step) * step); air.sun.position.copy(air.sun.target.position).addScaledVector(sunAt, 130);
 
       // The shell stops everything. One last bolt strikes in front of the player and stays in the sky. Its thunder only comes when time goes on.

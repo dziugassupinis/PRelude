@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** Palms and dune grass, grown in code. The wind pushes them in the shader: a sway in the evening, bent over in the storm. */
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, instancedBufferAttribute, texture, vec3, vec4, float, mix, sin, cos, normalize, length, positionGeometry, varyingProperty, cameraViewMatrix, faceDirection, uv, max, smoothstep, hash, dot } from 'three/tsl';
+import { Fn, attribute, instancedBufferAttribute, texture, vec3, vec4, float, mix, sin, cos, normalize, length, positionGeometry, varyingProperty, cameraViewMatrix, faceDirection, uv, max, smoothstep, hash, dot, positionPrevious } from 'three/tsl';
 import { groundAt, pathX } from '../../../core/island.ts';
 import { noise } from '../../../core/noise.ts';
 import type { Surface } from '../load.ts';
@@ -27,13 +27,13 @@ function growPalm(seed: number): { trunk: THREE.BufferGeometry; crown: THREE.Buf
     side.set(-Math.sin(turn), 0, Math.cos(turn));
     const line: THREE.Vector3[] = [], dirs: THREE.Vector3[] = []; p.copy(top).add(new THREE.Vector3(Math.cos(turn) * 0.09, -age * 0.32, Math.sin(turn) * 0.09));
     for (let s = 0; s <= 30; s++) { const t = s / 30, e = rise - droop * t ** 1.35; out.set(Math.cos(turn) * Math.cos(e), Math.sin(e), Math.sin(turn) * Math.cos(e)); line.push(p.clone()); dirs.push(out.clone()); p.addScaledVector(out, long / 30); }
-    for (let s = 0; s < 30; s += 2) { const a = line[s]!, b = line[s + 2]!, d = dirs[s]!, wa = 0.028 * (1 - s / 32), wb = 0.028 * (1 - (s + 2) / 32); flat.crossVectors(side, d).normalize(); const i = [put(a.clone().addScaledVector(side, wa), flat, bone, s / 30, phase), put(a.clone().addScaledVector(side, -wa), flat, bone, s / 30, phase), put(b.clone().addScaledVector(side, wb), flat, bone, (s + 2) / 30, phase), put(b.clone().addScaledVector(side, -wb), flat, bone, (s + 2) / 30, phase)]; I.push(i[0]!, i[2]!, i[3]!, i[0]!, i[3]!, i[1]!); }
+    for (let s = 0; s < 30; s += 2) { const a = line[s]!, b = line[s + 2]!, d = dirs[s]!, wa = Math.max(0.009, 0.028 * (1 - s / 32)), wb = Math.max(0.009, 0.028 * (1 - (s + 2) / 32)); flat.crossVectors(side, d).normalize(); const i = [put(a.clone().addScaledVector(side, wa), flat, bone, s / 30, phase), put(a.clone().addScaledVector(side, -wa), flat, bone, s / 30, phase), put(b.clone().addScaledVector(side, wb), flat, bone, (s + 2) / 30, phase), put(b.clone().addScaledVector(side, -wb), flat, bone, (s + 2) / 30, phase)]; I.push(i[0]!, i[2]!, i[3]!, i[0]!, i[3]!, i[1]!); }
     const PAIRS = 54;
     for (let l = 0; l < PAIRS; l++) for (const hand of [-1, 1]) {
       const t = 0.09 + (l + r() * 0.5) / PAIRS * 0.9, s = Math.min(29.99, t * 30), a = line[Math.floor(s)]!, d = dirs[Math.floor(s)]!, from = a.clone().addScaledVector(d, (s % 1) * long / 30), size = (0.2 + Math.sin(Math.min(1, t * 1.08) ** 0.72 * Math.PI) * 0.56) * (0.9 + r() * 0.2) * (dry > 0.5 ? 0.75 : 1);
       flat.crossVectors(side, d).normalize(); if (flat.y < 0) flat.negate();
       const forward = 0.5 + t * 0.65, fall = 0.2 + age * 0.55 + r() * 0.24, aim = side.clone().multiplyScalar(hand * Math.cos(forward)).addScaledVector(d, Math.sin(forward)).addScaledVector(up, -fall).addScaledVector(flat, 0.28).normalize(), tip = aim.clone().addScaledVector(up, -0.5 - r() * 0.35).normalize(), edge = new THREE.Vector3().crossVectors(aim, flat).normalize(), n = new THREE.Vector3().crossVectors(edge, aim).normalize(); if (n.y < 0) n.negate();
-      const wide = 0.021 + 0.008 * r(), mid = from.clone().addScaledVector(aim, size * 0.52), end = mid.clone().addScaledVector(tip, size * 0.48), light = 0.82 + r() * 0.36, c = colour.map((value) => value * light), ct = c.map((value, i) => value * 0.8 + [0.17, 0.15, 0.03][i]! * 0.28), ph = phase + l * 0.021 + hand * 0.3;
+      const wide = 0.024 + 0.008 * r(), mid = from.clone().addScaledVector(aim, size * 0.52), end = mid.clone().addScaledVector(tip, size * 0.48), light = 0.82 + r() * 0.36, c = colour.map((value) => value * light), ct = c.map((value, i) => value * 0.8 + [0.17, 0.15, 0.03][i]! * 0.28), ph = phase + l * 0.021 + hand * 0.3;
       const v = [put(from.clone().addScaledVector(edge, wide * 0.5), n, c, t, ph), put(from.clone().addScaledVector(edge, -wide * 0.5), n, c, t, ph), put(mid.clone().addScaledVector(edge, wide), n, c, t + 0.06, ph), put(mid.clone().addScaledVector(edge, -wide), n, c, t + 0.06, ph), put(end, n, ct, t + 0.14, ph)];
       I.push(v[0]!, v[2]!, v[3]!, v[0]!, v[3]!, v[1]!, v[2]!, v[4]!, v[3]!);
     }
@@ -59,23 +59,25 @@ export function buildPalms(air: Air, bark: Surface) {
       const place = instancedBufferAttribute(new THREE.InstancedBufferAttribute(where, 4), 'vec4'), pose = instancedBufferAttribute(new THREE.InstancedBufferAttribute(how, 4), 'vec4'), flex = attribute('flex', 'vec3'), facing = varyingProperty('vec3', 'vFacing');
       const turned = (v) => vec3(v.x.mul(pose.x).add(v.z.mul(pose.y)), v.y, v.z.mul(pose.x).sub(v.x.mul(pose.y)));
       const material = leaves ? new THREE.MeshSSSNodeMaterial() : new THREE.MeshStandardNodeMaterial();
-      material.positionNode = Fn(() => {
-        const force = u.wind.div(24).toConst(), gust = sin(u.clock.mul(0.9).add(place.x.mul(0.11)).add(place.z.mul(0.07))).mul(0.3).add(sin(u.clock.mul(2.3).add(pose.z.mul(20))).mul(0.16)).add(0.78).toConst(), gale = vec3(u.gale.x, 0, u.gale.y).toConst();
-        const raw = leaves ? positionGeometry.sub(vec3(top.x, top.y, top.z)) : positionGeometry, up = (leaves ? float(1) : flex.x).toConst(), sway = gale.mul(force.mul(force).mul(gust).mul(3.1).add(sin(u.clock.mul(0.8).add(pose.z.mul(9))).mul(0.07))).mul(up.mul(up)).toConst();
+      /** Where a point of the tree is at a time. */
+      const swayed = (clock) => {
+        const force = u.wind.div(24).toConst(), gust = sin(clock.mul(0.9).add(place.x.mul(0.11)).add(place.z.mul(0.07))).mul(0.3).add(sin(clock.mul(2.3).add(pose.z.mul(20))).mul(0.16)).add(0.78).toConst(), gale = vec3(u.gale.x, 0, u.gale.y).toConst();
+        const raw = leaves ? positionGeometry.sub(vec3(top.x, top.y, top.z)) : positionGeometry, up = (leaves ? float(1) : flex.x).toConst(), sway = gale.mul(force.mul(force).mul(gust).mul(3.1).add(sin(clock.mul(0.8).add(pose.z.mul(9))).mul(0.07))).mul(up.mul(up)).toConst();
         const stem = turned(leaves ? vec3(top.x, top.y, top.z) : raw).add(sway).sub(vec3(0, dot(sway, sway).mul(0.055), 0)).toConst();
-        facing.assign(turned(attribute('normal', 'vec3')));
         if (!leaves) return stem.mul(place.w).add(place.xyz);
         // The wind turns each frond towards where it blows, further out more so, and never stretches it.
-        const arm = turned(raw).toConst(), size = max(length(arm), 0.001).toConst(), loose = flex.y.mul(0.75).add(0.3).toConst(), flutter = sin(u.clock.mul(mix(float(2.2), float(13), force)).add(flex.z.mul(41))).mul(force.mul(0.12).add(0.018)).mul(flex.y).toConst();
+        const arm = turned(raw).toConst(), size = max(length(arm), 0.001).toConst(), loose = flex.y.mul(0.75).add(0.3).toConst(), flutter = sin(clock.mul(mix(float(2.2), float(13), force)).add(flex.z.mul(41))).mul(force.mul(0.12).add(0.018)).mul(flex.y).toConst();
         const pushed = normalize(arm.div(size).add(gale.mul(force.mul(1.75).mul(gust).mul(loose).add(flutter))).add(vec3(0, flutter.mul(1.2).add(force.mul(0.16)), 0))).mul(size);
         return stem.add(pushed).mul(place.w).add(place.xyz);
-      })();
+      };
+      // The steady camera has to know where each leaf was a picture ago, or it throws away what it has gathered and the edges turn into steps.
+      material.positionNode = Fn(() => { facing.assign(turned(attribute('normal', 'vec3'))); positionPrevious.assign(swayed(u.clockBefore)); return swayed(u.clock); })();
       const n = leaves ? normalize(facing).mul(faceDirection) : normalize(facing);
       material.normalNode = normalize(cameraViewMatrix.mul(vec4(n, 0)).xyz);
       if (leaves) {
         const albedo = attribute('tint', 'vec3').mul(mix(float(1), float(0.72), u.wet));
         air.settle(material, { albedo, roughness: mix(float(0.42), float(0.24), u.wet), ao: float(0.8) });
-        material.thicknessColorNode = albedo.mul(vec3(2.6, 2.5, 0.8)); material.thicknessDistortionNode = float(0.4); material.thicknessAmbientNode = float(0.12); material.thicknessAttenuationNode = float(1); material.thicknessPowerNode = float(2.4); material.thicknessScaleNode = float(1.5); material.side = THREE.DoubleSide;
+        material.thicknessColorNode = albedo.mul(vec3(1.15, 1.3, 0.55)); material.thicknessDistortionNode = float(0.4); material.thicknessAmbientNode = float(0.12); material.thicknessAttenuationNode = float(1); material.thicknessPowerNode = float(2.4); material.thicknessScaleNode = float(1.5); material.side = THREE.DoubleSide;
       } else {
         const at = uv(), arh = texture(bark.arh, at); air.settle(material, { albedo: texture(bark.colour, at).rgb.mul(vec3(1.7, 1.55, 1.4)).mul(mix(float(1), float(0.5), u.wet)), roughness: mix(arh.g, float(0.4), u.wet.mul(0.8)), ao: arh.r });
       }
@@ -102,7 +104,7 @@ export function buildDuneGrass(air: Air) {
     const angle = seed.mul(6.283), c = cos(angle).toConst(), s = sin(angle).toConst(), p = positionGeometry, turned = vec3(p.x.mul(c).add(p.z.mul(s)), p.y, p.z.mul(c).sub(p.x.mul(s))).mul(place.w).toConst(), force = u.wind.div(24).toConst();
     const gust = sin(u.clock.mul(2.1).add(place.x.mul(0.35)).sub(place.z.mul(0.42))).mul(0.32).add(0.72).add(sin(u.clock.mul(mix(float(3), float(15), force)).add(flex.z.mul(31)).add(seed.mul(17))).mul(0.12)).toConst(), push = force.mul(gust).mul(1.7).add(0.05).mul(flex.x.mul(flex.x)).toConst(), size = max(length(turned), 0.001).toConst();
     up.assign(flex.x); dry.assign(hash(seed.mul(977).add(flex.z.mul(57)))); facing.assign(normalize(vec3(c.mul(0.5), 0.9, s.mul(0.5))));
-    return normalize(turned.div(size).add(vec3(u.gale.x, 0, u.gale.y).mul(push))).mul(size).add(place.xyz);
+    const now = normalize(turned.div(size).add(vec3(u.gale.x, 0, u.gale.y).mul(push))).mul(size).add(place.xyz).toConst(); positionPrevious.assign(now); return now;
   })();
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(normalize(facing), 0)).xyz);
   const albedo = mix(vec3(0.1, 0.12, 0.03), mix(vec3(0.34, 0.28, 0.13), vec3(0.17, 0.19, 0.055), dry), smoothstep(0, 0.7, up)).mul(mix(float(0.55), float(1), up)).mul(mix(float(1), float(0.7), u.wet));
