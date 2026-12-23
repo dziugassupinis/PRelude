@@ -41,8 +41,10 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
 11. Everything is built and drawn once in `prepare()`, behind the spinner. Every lamp stays on stage, dark
     when not needed, because a different number of lamps makes the graphics card build everything again.
 12. Own shaders use `outputNode`, not `fragmentNode`. Soft sprites go through `glowing()`. Otherwise
-    the smoothing over time smears them. A shape that is bent in its shader has to set `positionPrevious` too, and
-    a see-through one that moves needs `trace()`, or it leaves specks behind.
+    the smoothing over time smears them. A shape that is bent in its shader has to set `positionPrevious` too, or its edges turn into steps,
+    and a see-through one that moves needs `trace()`, or it leaves specks behind.
+    What is worked out in few steps gets a new `grain()` or `scatter()` in every picture, or its pattern shows.
+    Surfaces that stand close together ask `contact()` how dark their soft light is.
     Pictures that come later go through `pictureLater()` or `surfaceLater()`, and are fetched by `fetchLater()`.
 13. Scans, notes and recordings are CC0 or public domain, and are listed in the two `CREDITS.md` files.
     Change them in `scripts/assets.ts` and `scripts/sounds.ts`, never by hand.

@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** One small, plain room. Every wall is its own slab, so it can come apart in a different way in every world. */
 import * as THREE from 'three/webgpu';
-import { attribute, texture, texture3D, uniform, uv, vec2, vec3, float, normalMap, lights, positionLocal, mix, smoothstep, luminance } from 'three/tsl';
+import { attribute, texture, texture3D, uniform, uv, vec2, vec3, vec4, float, sin, normalMap, lights, positionLocal, mix, smoothstep, luminance } from 'three/tsl';
 import { TUNING } from '../../core/tuning.ts';
 import type { Bounce } from './bounce.ts';
 import { contact } from './contact.ts';
@@ -48,7 +48,8 @@ export function buildRoom(look: RoomLook, options: { door: boolean }) {
   const raking = (bumps) => arrives(bumps.dot(slopes.xy).clamp(-0.75, 1.3).add(1), bumps.dot(slopes.zw).clamp(-0.75, 1.3).add(1));
 
   function skin(surface: Surface, metres: number, tint: THREE.Node, rough: [number, number], bump: number, colourful = 1, stains = 0): THREE.MeshStandardNodeMaterial {
-    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), arh = texture(surface.arh, at), scan = texture(surface.colour, at).rgb, dents = texture(surface.normal, at), /* The same scan once more, four times as large and blurred, so no stain comes back every two metres. */ old = stains ? luminance(texture(surface.colour, at.yx.mul(0.23).add(0.37)).level(4.5).rgb).div(stains).sub(1).mul(2.4).add(1).clamp(0.65, 1.2) : float(1), dry = mix(vec3(luminance(scan)), scan, colourful).mul(tint).mul(old);
+    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), /* Every second repeat of the plaster is mirrored and moved, so no pair of stains hangs on a wall twice. */ aside = vec2(at.x.negate().add(0.37), at.y.add(0.41)), swap = stains ? smoothstep(-0.25, 0.25, sin(at.x.mul(Math.PI).add(at.y.mul(1.3)).add(0.6))).toVar() : null;
+    const twice = (scan, turned = (one) => one) => swap ? mix(texture(scan, at), turned(texture(scan, aside)), swap).toVar() : texture(scan, at), arh = twice(surface.arh), scan = twice(surface.colour).rgb, dents = twice(surface.normal, (one) => vec4(one.x.oneMinus(), one.yzw)), /* The same scan once more, four times as large and blurred, so no stain comes back every two metres. */ old = stains ? luminance(texture(surface.colour, at.yx.mul(0.23).add(0.37)).level(4.5).rgb).div(stains).sub(1).mul(2.4).add(1).clamp(0.65, 1.2) : float(1), dry = mix(vec3(luminance(scan)), scan, colourful).mul(tint).mul(old);
     // Ice grows in feathers, from many places at once.
     const lump = (scale: number, layer: number) => texture3D(look.skylight.noise, vec3(uv().mul(scale), layer), 0), ice = look.frosty ? smoothstep(0, 0.2, u.frost.mul(1.5).sub(lump(0.16, 0.3).g.mul(0.75)).sub(lump(0.55, 0.6).b.mul(0.45)).sub(lump(1.9, 0.1).b.mul(0.22))).toVar() : null, albedo = ice ? mix(dry, vec3(0.74, 0.83, 0.93).mul(lump(2.6, 0.8).b.mul(0.35).add(0.78)), ice.mul(0.88)) : dry;
     material.colorNode = albedo;
