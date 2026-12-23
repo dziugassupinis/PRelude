@@ -74,6 +74,13 @@ The island was grainy and hard on the eyes. None of the checks had shown it, bec
 Costs up to 0.4 ms: evening 8.1, shore 8.4, receding 9.1, still 8.8, storm 8.8, wave 9.3 ms.
 Learned: smoothing over time hides grain only where little moves. In water that runs, or in front of a contrast like mast and sky, it stays. Always look at single points enlarged, and compare parts within the same wave, because every jump starts the water anew.
 
+### After the second walk: a black flash and corduroy sand
+
+- **Black pictures in the first doorway.** For about 6 cm the eye was already past the door, but the next room was still only drawn where one looks at it through that door, which is nowhere. The hole now closes 16 cm before the door in every world. Until now only worlds with an outside did that, and the first room has none. A browser test walks through slowly and looks at every picture.
+- **Repeating sand** (`sand.ts`): one picture of ripples lay side by side every 9.5 m. The ripples now bend a little, two sizes and directions take turns in patches, and smooth sand lies between them. Bent more than a few metres they turn into fingerprints. Looking up both kinds everywhere cost 1 ms, so each is only looked up where it shows, and now it costs about nothing.
+
+Learned: a test that draws several pictures without waiting for the browser in between sees old ones. It passed on the broken version until it waited.
+
 ### All of it together
 
 Measured right after each other on the M2 Max, 1728 x 1117 at 2, in ms on the graphics card. "Before" is commit `af85e58`, "slower" is what a slower computer gets (`SCALE=0.6`).

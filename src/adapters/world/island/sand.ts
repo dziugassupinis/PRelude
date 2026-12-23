@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The ground: rippled dry sand, wet sand that mirrors the sky, stones on the seabed, puddles where the sea was. */
 import * as THREE from 'three/webgpu';
-import { Fn, If, cameraPosition, cameraViewMatrix, clamp, float, floor, fract, hash, length, max, mix, normalWorldGeometry, normalize, positionWorld, pow, sin, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, cameraPosition, cameraViewMatrix, clamp, float, floor, fract, hash, length, max, mix, normalWorldGeometry, normalize, positionWorld, pow, sin, smoothstep, texture, vec2, vec3, vec4, dFdx, dFdy, mat3 } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import type { Air } from './air.ts';
@@ -15,7 +15,18 @@ export function buildSand(air: Air, shore: Shore, shape: Shape, look: SandLook) 
   geometry.setIndex(new THREE.BufferAttribute(shape.index, 1)); geometry.setAttribute('position', new THREE.BufferAttribute(shape.position, 3)); geometry.setAttribute('normal', new THREE.BufferAttribute(shape.normal, 3)); geometry.computeBoundingSphere();
   const at = here.xz, high = here.y, spots = noise(vec3(at.mul(0.013), 0.31)).toVar(), lumps = noise(vec3(at.mul(0.06), 0.73)).toVar();
   const read = (surface: Surface, metres: number, turn = 0) => { const c = Math.cos(turn), s = Math.sin(turn), p = vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c))).div(metres), n = texture(surface.normal, p).xyz.mul(2).sub(1); return { colour: texture(surface.colour, p).rgb, arh: texture(surface.arh, p).rgb, slope: vec2(n.x.mul(c).add(n.y.mul(s)), n.y.mul(c).sub(n.x.mul(s))) }; };
-  const wide = read(look.ripples, 9.5, 0.7), near = read(look.fine, 2.1), /** Single grains, for whoever looks at the ground in front of the feet. */ grains = read(look.fine, 0.47, 1.2), close = smoothstep(7, 1.5, length(cameraPosition.sub(positionWorld))), stone = read(look.stony, 7);
+  // One picture of ripples side by side looks like corduroy. So the wind bends them, two sizes and directions take turns in patches, and between them lies smooth sand.
+  const bent = at.add(vec2(spots.a, spots.b).sub(0.47).mul(1.9)).add(vec2(lumps.b, lumps.a).sub(0.47).mul(0.12)).toVar(), patches = noise(vec3(at.mul(0.031), 0.12)).toVar(), rippled = smoothstep(0.57, 0.4, patches.b.add(lumps.g.sub(0.47).mul(0.3))).mul(0.88).add(0.12).toVar(), dx = dFdx(bent).toVar(), dy = dFdy(bent).toVar();
+  /** Colour, then light, roughness and height, then the slope. Each kind is only looked up where it can be seen. */
+  const ripples = Fn(() => {
+    const turns = smoothstep(0.43, 0.53, patches.r).toConst(), sum = mat3(vec3(0), vec3(0), vec3(0)).toVar();
+    for (const [metres, turn, share, away] of [[9.5, 0.7, turns, 0], [7.6, 1.05, turns.oneMinus(), 31.7]]) If(share.greaterThan(0.01), () => {
+      const c = Math.cos(turn), s = Math.sin(turn), spin = (v) => vec2(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c))).div(metres).toConst(), p = spin(bent.add(away)), px = spin(dx), py = spin(dy), get = (map) => texture(map, p).grad(px, py).xyz, n = get(look.ripples.normal).mul(2).sub(1).toConst();
+      sum.addAssign(mat3(get(look.ripples.colour), get(look.ripples.arh), vec3(n.x.mul(c).add(n.y.mul(s)), n.y.mul(c).sub(n.x.mul(s)), 0)).mul(share));
+    });
+    return sum;
+  })().toVar(), flat = (value, middle) => mix(middle, value, rippled.mul(0.65).add(0.35));
+  const wide = { colour: flat(ripples.element(0), vec3(0.285, 0.24, 0.195)), arh: flat(ripples.element(1), vec3(0.8, 0.61, 0.52)), slope: ripples.element(2).xy.mul(rippled) }, near = read(look.fine, 2.1), /** Single grains, for whoever looks at the ground in front of the feet. */ grains = read(look.fine, 0.47, 1.2), close = smoothstep(7, 1.5, length(cameraPosition.sub(positionWorld))), stone = read(look.stony, 7);
 
   /** Everything the sea covered is seabed. It stays soaked. */
   const bed = smoothstep(ISLAND.sea + 0.35, ISLAND.sea - 0.25, high.add(lumps.r.sub(0.5).mul(0.5))), stones = clamp(smoothstep(0.5, 0.62, spots.g.add(lumps.g.sub(0.5).mul(0.35)).add(stone.arh.b.sub(0.5).mul(0.22))).mul(bed.mul(0.8).add(0.25)), 0, 1);
