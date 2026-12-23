@@ -136,8 +136,8 @@ export function buildSkylight() {
   const api = {
     u, map, noise: noise.box,
     /** The sky itself, without the sun's disc. */ colour: lit,
-    /** The sun's disc, dimmed by whatever cloud is in front of it. */
-    disc: Fn(([dir]) => { const c = dot(dir, u.sun), clear = pow(texture(map, skyAt(dir), 0).a.oneMinus().clamp(0, 1), 3); return sunlight(float(0), u.sun.y).mul(u.power).mul(smoothstep(0.99985, 0.99992, c).mul(60).add(pow(max(c, 0), 2600).mul(0.7))).mul(clear); }),
+    /** The sun's disc, dimmed by whatever cloud is in front of it. It is so bright that thin spots would let it through in the worst storm, so the storm puts it out. */
+    disc: Fn(([dir]) => { const c = dot(dir, u.sun), clear = pow(texture(map, skyAt(dir), 0).a.oneMinus().clamp(0, 1), 3); return sunlight(float(0), u.sun.y).mul(u.power).mul(smoothstep(0.99985, 0.99992, c).mul(60).add(pow(max(c, 0), 2600).mul(0.7))).mul(clear).mul(pow(smoothstep(0.35, 0.9, u.storm).oneMinus(), 2)); }),
     /** Colour of the sunlight that reaches the ground. */ sunColour: () => sunlight(float(0), u.sun.y).mul(u.power),
     ambient: (normal = normalWorld) => fromEnv(normal, 3), mirrored,
     /** Everything the sky adds to a surface: soft light and reflections. */

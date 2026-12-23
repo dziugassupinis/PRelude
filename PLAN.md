@@ -3,7 +3,7 @@
 A first-person walk of about 4:30, never more than five minutes, drawn with WebGPU. It looks
 like an art game. Only at the end does it turn out to be about a pull request.
 
-Status: building the first part: the room, the first door and the complete island.
+Status: the first part is built and waits for its first player: the room, the first door, the complete island and the last room.
 
 ## Settled with the user (2026-12-23)
 
@@ -61,3 +61,11 @@ door comes to them. No visible timer.
 2. [ ] **Mountain.**
 3. [ ] **Moon.**
 4. [ ] **Everything together:** music, balance of the timing, link preview, publishing.
+
+## Open for the next parts
+
+- Today the island (about 24 MB) loads behind the spinner, together with the room, because everything the graphics
+  card builds later stops the walk for up to 1.6 seconds. With the mountain and the moon that would be too long a wait.
+  Their files should download during the walk, and be built in small pieces in the closed room before.
+- Capturing the mouse and the change to full screen can't be tested by a browser without a window. A person has to try them.
+- Nobody has listened to the sound yet. Its loudness, pitches and timing are measured, not heard.
