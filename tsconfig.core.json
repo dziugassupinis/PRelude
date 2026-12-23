@@ -1,0 +1,7 @@
+{
+  // The inside of the hexagon compiles without browser types, so using the DOM
+  // in any of these folders is a compile error, not just a lint warning.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/core", "src/ports", "src/app", "src/content"]
+}
