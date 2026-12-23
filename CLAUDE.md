@@ -13,7 +13,7 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
 - `node scripts/cost.ts`: after every change to a world. A picture may take 13 ms at most on the M2 Max.
 - `node scripts/smooth.ts start|island|storm`: after every change to what is loaded or shown. Both lists have to be empty.
 - `node scripts/seams.ts`: after every change to doors, bounds or walking. Prints the biggest jump of the eye and the door
-  on the way through both doors. The eye may move 9 cm per picture at most, a door 3 degrees, and before the title only the spinner may show.
+  on the way through both doors. The eye may move 9 cm per picture at most, a door 3 degrees (6 when it flies open for a runner), and before the title only the spinner may show.
 - `node scripts/listen.ts`: after every change to the sound. Records a whole walk, prints how loud it is
   and draws it to `shots/walk.png`. `WAIT=14` stands still in the first room first.
 - Run `cost`, `smooth`, `seams` and `listen` one at a time, because they share the graphics card.
