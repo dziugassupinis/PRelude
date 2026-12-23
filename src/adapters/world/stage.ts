@@ -9,6 +9,7 @@ import { bakeBounce } from './bounce.ts';
 import { buildLens } from './lens.ts';
 import { fetchLater, surface } from './load.ts';
 import { buildLumps, type Lumps } from './lumps.ts';
+import { light } from './mirror.ts';
 import type { Noise } from '../../ports/ears.ts';
 import type { Mood, Moment, Place } from './places.ts';
 import { buildFirst, buildLast } from './plain.ts';
@@ -118,7 +119,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       if (mood.wisp) { p.copy(origin).add(mood.wisp); wisp.seek(p.x, p.y, p.z); }
       wisp.object.visible = mood.wisp !== null || next?.object.visible === true;
       if (!wisp.object.visible) wisp.lamp.intensity = 0;
-      wisp.update(dt, mood.hurry);
+      wisp.update(dt, mood.hurry); light.at.value.copy(wisp.at); light.power.value = wisp.object.visible ? wisp.u.power.value : 0;
       // A step from the doorway the hole would be cut by the lens, so the outside goes before that.
       if (place.outside && journey.opening) { const near = camera.position.z - origin.z - place.doorAt.z < 0.16; place.outside.visible = !near; if (near) portal.set(null); }
 

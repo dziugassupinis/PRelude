@@ -5,9 +5,10 @@
  * the ground always matches the weather.
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, max, min, pow, dot, normalize, abs, atan, asin, sin, cos, fract, smoothstep, cross, select, normalWorld, hash } from 'three/tsl';
+import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, positionWorld, max, min, pow, dot, normalize, abs, atan, asin, sin, cos, fract, smoothstep, cross, select, normalWorld, hash } from 'three/tsl';
 import { scatter } from './grain.ts';
 import type { Lumps } from './lumps.ts';
+import { mirrorOver } from './mirror.ts';
 import { shine } from './shine.ts';
 
 export const SKY_WIDE = 2560, SKY_TALL = 640;
@@ -121,7 +122,8 @@ export function buildSkylight(noise: Lumps) {
     disc: Fn(([dir]) => { const c = dot(dir, u.sun), clear = pow(texture(map, skyAt(dir), 0).a.oneMinus().clamp(0, 1), 3); return sunlight(float(0), u.sun.y).mul(u.power).mul(smoothstep(0.99985, 0.99992, c).mul(60).add(pow(max(c, 0), 2600).mul(0.7))).mul(clear).mul(pow(smoothstep(0.35, 0.9, u.storm).oneMinus(), 2)); }),
     /** Colour of the sunlight that reaches the ground. */ sunColour: () => sunlight(float(0), u.sun.y).mul(u.power),
     ambient: (normal = normalWorld) => fromEnv(normal, 3), mirrored,
-    glow: shine((n) => fromEnv(n, 3), mirrored),
+    glow: shine((n) => fromEnv(n, 3), mirrored), /** The same for ground that is wet in places. `wet` says where it mirrors more than the sky. */
+    gleam: (wet) => shine((n) => fromEnv(n, 3), (dir, rough) => { const seen = mirrored(dir, rough).toVar(); If(wet.greaterThan(0.02), () => { seen.assign(mix(seen, mirrorOver(seen, positionWorld, dir, rough), wet)); }); return seen; }),
     /** Works the sky out. `all` fills the whole picture at once, for the first look and after a jump. */
     update(renderer: THREE.WebGPURenderer, dt: number, wind: number, all = false): void {
       if (!ready) { ready = true; all = true; }

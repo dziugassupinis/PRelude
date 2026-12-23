@@ -28,11 +28,11 @@ export function buildSand(air: Air, shape: Shape, look: SandLook) {
   const slope = mix(wide.slope.mul(0.75).add(near.slope.mul(0.42)).add(grains.slope.mul(close.mul(0.5))), stone.slope.mul(0.95), stones).mul(mix(float(1), float(0.62), soaked));
   // Rain drops rings into the puddles.
   const rings = (() => { const p = at.mul(5.5), cell = p.floor(), id = cell.x.mul(127.1).add(cell.y.mul(311.7)), age = fract(u.clock.mul(1.5).add(hash(id))), d = fract(p).sub(vec2(hash(id.add(3)), hash(id.add(7))).mul(0.5).add(0.25)), r = length(d), wave = sin(r.sub(age.mul(0.42)).mul(62)).mul(smoothstep(0.07, 0, r.sub(age.mul(0.42)).abs())).mul(age.oneMinus()); return d.div(max(r, 0.01)).mul(wave).mul(u.rain).mul(0.34); })();
-  const bumps = mix(slope, rings, pool), n = normalWorldGeometry, normal = normalize(vec3(n.x.add(bumps.x), n.y, n.z.sub(bumps.y).add(0)));
+  const bumps = mix(slope, rings, pool), /* Water lies level, whatever is under it. */ n = mix(normalWorldGeometry, vec3(0, 1, 0), pool), normal = normalize(vec3(n.x.add(bumps.x), n.y, n.z.sub(bumps.y).add(0)));
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
-  air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) });
+  air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) }, { /* Wet sand mirrors too dully for anyone to tell, and searching there would cost half a millisecond. */ wet: pool.mul(smoothstep(-0.02, 0.05, high.sub(u.sea))) });
   const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.name = 'sand';
 
   const prints = buildPrints(air.settle, { colour: mix(vec3(0.2, 0.155, 0.11), vec3(0.05, 0.045, 0.04), soaked), dent: 0.62, edge: 0.14 });

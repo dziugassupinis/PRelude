@@ -1,10 +1,11 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What the sea looks like: clear at the shore, deep blue-green outside, foam where waves break, and the wall of water at the end. */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, abs, attribute, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, refract, positionPrevious } from 'three/tsl';
+import { Fn, If, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, abs, attribute, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, refract, positionPrevious } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import { glowing } from '../glowing.ts';
+import { mirrorOver } from '../mirror.ts';
 import type { Air } from './air.ts';
 import { SPANS, type Waves } from './waves.ts';
 
@@ -20,7 +21,8 @@ export function buildSea(air: Air, waves: Waves, floorLook: Surface) {
   const water = Fn(([at, normal, depth, foam, thin]) => {
     const v = normalize(cameraPosition.sub(at)).toConst(), n = normal.toVar(), facing = max(dot(n, v), 0.02).toConst(), far = length(cameraPosition.sub(at)).toConst(), sunDir = skylight.u.sun;
     const fresnel = float(0.02).add(pow(facing.oneMinus(), 5).mul(0.98)).mul(smoothstep(2500, 200, far).mul(0.35).add(0.65)).toConst(), r = reflect(v.negate(), n).toVar(); r.y.assign(abs(r.y).max(0.015));
-    const sky = mix(skylight.colour(normalize(r)), skylight.mirrored(normalize(r), float(0.35)), smoothstep(60, 900, far).mul(0.7).add(u.rain.mul(0.25))).toConst(), ambient = skylight.ambient(vec3(0, 1, 0)).toConst(), sun = skylight.sunColour().mul(u.storm.oneMinus().pow(2)).toConst();
+    const sky = mix(skylight.colour(normalize(r)), skylight.mirrored(normalize(r), float(0.35)), smoothstep(60, 900, far).mul(0.7).add(u.rain.mul(0.25))).toVar(); If(far.lessThan(500).and(foam.lessThan(0.9)), () => { sky.assign(mirrorOver(sky, at, normalize(r), smoothstep(5, 200, far).mul(0.2).add(u.rain.mul(0.12)).add(0.06))); });
+    const ambient = skylight.ambient(vec3(0, 1, 0)).toConst(), sun = skylight.sunColour().mul(u.storm.oneMinus().pow(2)).toConst();
     // Glitter: the sun, broken by waves too small to draw.
     const h = normalize(sunDir.add(v)).toConst(), rough = mix(float(0.05), float(0.14), smoothstep(30, 900, far)).toConst(), a2 = rough.mul(rough).mul(rough).mul(rough).add(0.00002).toConst(), nh = max(dot(n, h), 0).toConst(), d = nh.mul(nh).mul(a2.sub(1)).add(1).toConst(), glitter = min(a2.div(d.mul(d).mul(Math.PI)), 260).mul(0.02).mul(max(dot(n, sunDir), 0)).toConst();
     // What lies under it, seen at a slant, loses red first.

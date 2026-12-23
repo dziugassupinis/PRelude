@@ -21,6 +21,7 @@ import { buildShell } from './shell.ts';
 import { workOut } from '../ground/shape.ts';
 import { lead, lingering } from '../guide.ts';
 import { buildWaves } from './waves.ts';
+import { wall } from '../mirror.ts';
 import { buildWeather } from './weather.ts';
 
 const { length, height, half } = TUNING.room;
@@ -113,7 +114,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       while (nextStrike < STRIKES.length && story > STRIKES[nextStrike]![0]) { const [, x, z, size] = STRIKES[nextStrike]!, wreck = x === ISLAND.ship.x; strike(moment, x, wreck ? 21 : now.sea, z, size); if (size > 1) shake = Math.max(shake, 0.5); nextStrike += 1; struck = 0; }
       struck += flows; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; strike(moment, Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
       weather.update(flows, now, calm);
-      sea.update(camera.position.clone().sub(origin), now.wave, mix(-430, -218, smooth(36, 66, story)));
+      const waveAt = mix(-430, -218, smooth(36, 66, story)); sea.update(camera.position.clone().sub(origin), now.wave, waveAt); wall.at.value = origin.z + waveAt; wall.foot.value = origin.y + now.sea; wall.top.value = origin.y + now.sea + now.wave * 46;
       dome.update(camera.position);
 
       // The light waits in the room, leads across the beach, and slips under the door.

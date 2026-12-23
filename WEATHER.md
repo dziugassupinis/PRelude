@@ -13,6 +13,12 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   and shows the middle value of 90. `AGAINST=<folder>` measures an old copy right before and after the new one. Before the work: room 4.6, evening 7.4, shore 6.8,
   receding 6.7, still 6.7, storm 6.9, wave 7.0, blizzard 3.7, slide 7.3, night 4.9, lights 5.0, drift 3.8, squids 4.3, avenue 4.3 ms.
   Learned: `scripts/look.ts` didn't know `shore` and `storm` and silently photographed the moment before. Unknown names are an error now.
+- [x] **1. Mirrors.** `mirror.ts`, used by the sea and the puddles. Follows the ray through the half-size distances that `contact.ts` already leaves behind, and through a
+  half-size copy of the finished picture, written in the same pass. 16 steps for clear water, 6 for rough. The guiding light has no depth, so its reflection is worked out.
+  The great wave is also known as a plain wall (`wall`), for rays that leave the picture. Costs 0.2 ms in the evening and 0.8 to 1.1 ms in the storm: evening 7.6, shore 7.7,
+  receding 7.7, still 7.6, storm 7.9, wave 8.1 ms.
+  Learned: puddles have to lie level, or everything in them swirls. Searching on wet sand between the puddles cost 0.4 ms more and nobody could see it.
+  Under the great wave the ground got darker, because the puddles now show the wave and not a sky that isn't there. To be balanced in step 5.
 
 ## How much room there is
 
@@ -48,7 +54,7 @@ Only one computer was measured. `soften()` makes the picture smaller on slower o
 
 - **Shore** (`island/sea.ts`): waves near the sand are a sine (`band`, `run`), the waterline moves by a few centimetres (`swash`). Nothing flows around stones or feet.
 - **Foam**: worked out anew in every picture from how much the waves fold. It can't stay behind, drift or dissolve.
-- **Mirrors**: water and puddles show only the sky. No light, door, wreck, cliff or lightning.
+- **Mirrors**: water and puddles show only the sky. No light, door, wreck, cliff or lightning. (Built, see above.)
 - **The great wave**: one fixed curve that is made taller. It curls, but doesn't change its shape or fall.
 - **Rain**: even everywhere. No curtains, no gusts, nothing runs down cliffs or the wreck.
 - **Avalanche** (`mountain/air.ts`): billows of noise that roll. They don't push each other.
