@@ -1,0 +1,45 @@
+# PRelude: working conventions
+
+Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
+
+## Commands
+
+- `pnpm dev`: dev server on port 5210
+- `pnpm check`: types, lint, unit tests and browser tests. Must pass before a task is done.
+  The browser tests run against the production build, which has strict security rules that `pnpm dev` leaves out.
+  Don't start two browser test runs at once: both rebuild `dist/`.
+- `scripts/sheet.sh evening wreck wave`: after every change to the look, with `pnpm dev` running.
+  Then look at `shots/sheet.png`. The moments are listed in `scripts/look.ts`.
+- `node scripts/cost.ts`: after every change to a world. A picture may take 13 ms at most on the M2 Max.
+- `node scripts/smooth.ts start|island|storm`: after every change to what is loaded or shown. Both lists have to be empty.
+- `node scripts/listen.ts`: after every change to the sound. Records a whole walk, prints how loud it is
+  and draws it to `shots/walk.png`. `WAIT=14` stands still in the first room first.
+- Run `cost`, `smooth` and `listen` one at a time, because they share the graphics card.
+
+## Rules
+
+1. Dependencies point inwards: `adapters -> app -> ports -> core`. ESLint and
+   `tsconfig.core.json` enforce it. Restructure instead of suppressing.
+2. `core/` is pure. Time arrives as `dt`. Effects use `chance()` from `adapters/time/luck.ts`,
+   never `Math.random`.
+3. The world, the screen and the sound show the journey and decide nothing.
+4. Numbers that change the feel live in `core/tuning.ts`, the island's in `core/island.ts`,
+   the music's in `core/score.ts`.
+5. Links and forms are untrusted. Read them through `core/invitation.ts` and `core/pr-ref.ts`,
+   and put them on screen as text, never as HTML.
+6. Nothing before the last room mentions a pull request: no word, no title, no address, no link preview.
+   A typed link is scrambled at once.
+7. Nothing may block the way to the real PR: a missing WebGPU, a phone or a failed download lead to the
+   plain page. Loading has a time limit (`PATIENCE` in `main.ts`).
+8. No way back, no falling, no dying, no timer, no skip button. Whoever lingers gets the light, then the door.
+9. Weather, light, sea, thunder and music follow one clock, the story. Don't give any of them its own.
+10. Silent until M is pressed, and no sound is downloaded before that.
+11. Everything is built and drawn once in `prepare()`, behind the spinner. Every lamp stays on stage, dark
+    when not needed, because a different number of lamps makes the graphics card build everything again.
+12. Own shaders use `outputNode`, not `fragmentNode`. Soft sprites go through `glowing()`. Otherwise
+    the smoothing over time smears them.
+13. Scans, notes and recordings are CC0 or public domain, and are listed in the two `CREDITS.md` files.
+    Change them in `scripts/assets.ts` and `scripts/sounds.ts`, never by hand.
+14. The repository is public. No company names, tokens or internal rules.
+15. Files under `adapters/world/` may use `@ts-nocheck` with a reason, because three.js' shader
+    language has no usable types. Nothing else may.

@@ -30,7 +30,6 @@ const LIST: Record<string, Surface | Model> = {
   coastal_cliff_04: { kind: 'model', world: 'island', triangles: 40_000, texture: 2048 },
   dead_tree_trunk_02: { kind: 'model', world: 'island', triangles: 8_000, texture: 1024 },
   searsia_lucida: { kind: 'model', world: 'island', triangles: 60_000, texture: 1024 },
-  fern_02: { kind: 'model', world: 'island', triangles: 6_300, texture: 1024 },
 };
 
 const CACHE = '.cache', OUT = 'public/assets', AGENT = { headers: { 'User-Agent': 'asset-lookup/1.0' } };

@@ -24,10 +24,10 @@ export function buildFirst(look: Omit<RoomLook, 'skylight' | 'lamps'>, wisp: THR
     bounds: (journey) => roomBounds(() => journey.door > 0.45), height: () => 0, progress: (_, z) => Math.min(1, -z / length),
     update({ clock, journey }, mood) {
       const open = door.gap(journey.door), breathe = 1 + Math.sin(clock * 1.7) * 0.05 + Math.sin(clock * 0.61) * 0.05, wide = Math.max(0.02, open) * width;
-      gap.intensity = 210 * breathe * (1 - open * 0.8); way.width = wide; way.position.x = width / 2 - wide / 2; way.intensity = open > 0.001 ? 3.4 : 0;
-      room.u.strip.value = 210 * breathe * 0.52 * (1 - open * 0.8); room.u.door.value = way.intensity * open; room.u.orb.value = 0; room.u.fill.value = 0.016; door.u.fill.value = 0.075;
+      gap.intensity = 210 * breathe * (1 - open * 0.8); way.width = wide; way.position.x = width / 2 - wide / 2; way.intensity = open > 0.001 ? 5.5 : 0;
+      room.u.strip.value = 210 * breathe * 0.52 * (1 - open * 0.8); room.u.door.value = way.intensity * open; room.u.orb.value = 0; room.u.fill.value = 0.03 + open * 0.05; door.u.fill.value = 0.17 + open * 0.3;
       door.u.strip.value = breathe;
-      Object.assign(mood, { exposure: 1.5 - open * 0.55, adapts: 1.6, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0 });
+      Object.assign(mood, { exposure: 1.5 - open * 0.45, adapts: 1.6, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0 });
     },
     dispose() { gap.intensity = way.intensity = 0; release(object); },
   };

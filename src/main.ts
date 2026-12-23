@@ -14,6 +14,9 @@ const asked = new URLSearchParams(location.search), links = linkWriter(location.
 if (invitation) history.replaceState(null, '', location.search + new URL(links.write(invitation)).hash);
 const screen = buildScreen(links), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 const FRAME = 1000 / 60;
+/** Nobody waits longer than this for the walk. After that comes the plain page. */
+const PATIENCE = 60_000;
+let gaveUp = false;
 
 async function play(): Promise<void> {
   const { buildStage } = await import('./adapters/world/stage.ts');
@@ -29,18 +32,24 @@ async function play(): Promise<void> {
       world.react(event, journey, body); ears.react(event);
     }
   }
+  let begun = 0;
+  /** Keeps the mouse inside the game. Looking around also works without, so a browser that refuses does no harm. */
+  function capture(): void { if (!bot && visit.stage === 'walking' && !document.pointerLockElement) void Promise.resolve(world.canvas.requestPointerLock()).catch(() => undefined); }
   function begin(): void {
-    if (visit.stage === 'title') { visit.start(); screen.title('gone'); screen.hint(false); if (!document.fullscreenElement && !bot) void document.documentElement.requestFullscreen?.().catch(() => undefined); }
+    begun = performance.now();
+    if (visit.stage === 'title') { visit.start(); screen.title('gone'); screen.hint(false); }
     visit.resume(); screen.stage(visit.stage); ears.rest(false);
-    if (!bot && visit.stage === 'walking') void Promise.resolve(world.canvas.requestPointerLock()).catch(() => undefined);
+    // First the mouse, then the full screen, because the full screen uses up the click. Some browsers let go of the mouse on the way, so ask again.
+    capture();
+    if (!bot && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().then(capture).catch(() => undefined);
   }
   function pause(): void { visit.pause(); held.clear(); screen.stage(visit.stage); if (visit.stage === 'paused') ears.rest(true); }
   addEventListener('keydown', (event) => { if (event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey) { screen.keys(ears.toggle() ? WORDS.soundOn : WORDS.soundOff); return; } if (visit.stage === 'revealed') return; held.add(event.code); if (event.code === 'Space') { event.preventDefault(); if (visit.stage === 'walking') react(visit.touch()); else begin(); } });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
-  addEventListener('pointerdown', () => { if (visit.stage === 'walking' && (document.pointerLockElement || bot)) react(visit.touch()); else if (visit.stage !== 'revealed') begin(); });
-  addEventListener('mousemove', (event) => { if (document.pointerLockElement) visit.look(event.movementX, event.movementY); });
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
+  addEventListener('pointerdown', () => { if (visit.stage === 'walking') { react(visit.touch()); capture(); } else if (visit.stage !== 'revealed') begin(); });
+  addEventListener('mousemove', (event) => { visit.look(event.movementX, event.movementY); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && performance.now() - begun > 1500) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   function advance(dt: number): void {
@@ -72,6 +81,7 @@ async function play(): Promise<void> {
     for (let i = 0; i < 90; i++) { world.update(1 / 30, journey, body); } world.exposure = world.mood.exposure;
   }, forward(seconds: number, until?: () => boolean) { for (let t = 0; t < seconds && !until?.(); t += 1 / 30) advance(1 / 30); } } });
   await world.prepare(journey, body);
+  if (gaveUp) return;
   advance(1 / 60); world.render(); last = due = performance.now();
   screen.ready(); requestAnimationFrame(frame);
   setTimeout(() => { if (visit.stage === 'title') screen.title('on'); }, 900); setTimeout(() => { screen.hint(visit.stage === 'title'); }, 2300);
@@ -79,4 +89,7 @@ async function play(): Promise<void> {
 }
 
 if (touch || !navigator.gpu) screen.plain(invitation);
-else void play().catch((error: unknown) => { console.error(error); screen.plain(invitation); });
+else {
+  const giveUp = () => { if (!gaveUp && document.body.dataset.ready === undefined) { gaveUp = true; screen.plain(invitation); } }, limit = setTimeout(giveUp, PATIENCE);
+  void play().catch((error: unknown) => { console.error(error); giveUp(); }).finally(() => { clearTimeout(limit); });
+}
