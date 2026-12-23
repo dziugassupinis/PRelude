@@ -10,3 +10,8 @@ export function glowing(vertexNode, colour, options: Partial<THREE.Material> = {
   material.colorNode = vec3(0); material.outputNode = colour; material.mrtNode = mrt({ velocity: vec4(0) });
   return material;
 }
+/** Something see-through that moves leaves no depth, and then the steady camera holds on to points it left behind. This draws only the depth, after everything else. */
+export function trace(mesh: THREE.Mesh): THREE.Mesh {
+  const material = new THREE.MeshBasicNodeMaterial(); Object.assign(material, { transparent: true, colorWrite: false, depthWrite: true, side: THREE.DoubleSide, fog: false }); material.positionNode = mesh.material.positionNode;
+  const twin = new THREE.Mesh(mesh.geometry, material); twin.count = mesh.count; twin.frustumCulled = false; twin.renderOrder = 50; twin.name = `trace of ${mesh.name}`; mesh.add(twin); return mesh;
+}
