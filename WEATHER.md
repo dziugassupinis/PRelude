@@ -24,6 +24,15 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   size: it lies in the same small pictures as the waves.
   Learned: the waves fold far less than expected. On a fair day only one point in a hundred gets beyond 0.21, 0.37 and 0.51 (swell, waves, ripples). Thresholds have to come
   from reading the numbers back, not from guessing. Foam that is only white looks like paint, so `lace()` also gives it hollows.
+- [x] **3. A living shore.** `island/shore.ts`: one fixed grid over the whole bay, 512 x 1024 cells, 15 cm wide in the middle and wider to the sides, so it has no seam left and right.
+  Waves get steep, break, run up, turn, and flow around stones and the wreck, whose tops come from a picture from above (`above.ts`). Where still water is 1.5 to 3 m deep it hands over to
+  the open sea, which pushes at it. Sand remembers where it was wet for 26 s. Footsteps send out rings (drawn, because they are smaller than a cell). The sea now closes behind the player.
+  Smaller size: 256 x 512 cells and half the steps, from the first `soften()` on (`lighten()`), 6.4 to 6.7 ms at 0.6. The shell stops it: not one cell changes. `game.jump` starts it anew and lets it run 2 s ahead.
+  Costs 0.5 to 0.8 ms: evening 8.5, shore 8.5, receding 8.7, still 8.6, storm 8.8, wave 9.4 ms. 60 pictures a second, nothing built on the way.
+  Learned: the calculation costs next to nothing, drawing does. The first version took 1.7 ms more, because the sheet of water also lies over dry sand, unseen, and worked out everything there. Now dry
+  points stop at once, and the water is drawn before the ground, so the card skips the ground under it. Its thin edge is scattered (`grain`) and smoothed over time. A second pass for the edge cost 0.4 ms more.
+  Wet sand has to swallow what is left above the sea, or a film runs down the seabed for minutes and foams. The great wave calms the shore in front of it (`calms`), or water stood 40 cm deep at the door.
+  `pow()` of a negative number is nothing at all on the card, and it hides well.
 
 ## How much room there is
 

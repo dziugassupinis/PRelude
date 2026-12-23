@@ -16,7 +16,9 @@ import { buildAir } from './air.ts';
 import { buildDome } from './dome.ts';
 import { buildDuneGrass, buildPalms } from './palms.ts';
 import { buildSand } from './sand.ts';
-import { buildSea } from './sea.ts';
+import { buildSea, calmed } from './sea.ts';
+import { buildShore } from './shore.ts';
+import { fromAbove } from './above.ts';
 import { buildShell } from './shell.ts';
 import { workOut } from '../ground/shape.ts';
 import { lead, lingering } from '../guide.ts';
@@ -36,13 +38,13 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   const [shape, ripples, fine, stony, bark, ship, rocksA, rocksB, boulder, cliff, trunk, bush] = await Promise.all([workOut('island'), surface('island/aerial_beach_01'), surface('island/damp_beach_sand'), surface('island/coast_sand_rocks_02'), surface('island/palm_bark'), model('island/ship_pinnace'), model('island/coast_land_rocks_02'), model('island/coast_land_rocks_03'), model('island/coast_rocks_05'), model('island/coastal_cliff_04'), model('island/dead_tree_trunk_02'), model('island/searsia_lucida')]);
   await breath();
   const skylight = buildSkylight(lumps), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
-  const sand = buildSand(air, shape, { ripples, fine, stony }), sea = buildSea(air, waves, ripples); await breath();
+  const shore = buildShore(air, waves, shape.bed, calmed), sand = buildSand(air, shore, shape, { ripples, fine, stony }), sea = buildSea(air, waves, shore, ripples); await breath();
   const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(skylight), shell = buildShell(air, groundAt); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight }, { alone: true });
 
   const object = new THREE.Group(), outside = new THREE.Group(), doorAt = new THREE.Vector3(ISLAND.door.x, groundAt(ISLAND.door.x, ISLAND.door.z) + 0.05, ISLAND.door.z);
   object.name = 'island'; door.object.position.copy(doorAt);
-  const put = (what: THREE.Object3D, x: number, z: number, options: { sink?: number; turn?: number; size?: number; roll?: number; tip?: number } = {}) => { const { sink = 0, turn = 0, size = 1, roll = 0, tip = 0 } = options; what.position.set(x, groundAt(x, z) - sink, z); what.rotation.set(tip, turn, roll, 'YXZ'); what.scale.setScalar(size); outside.add(what); return what; };
+  const inTheWay: THREE.Object3D[] = [], put = (what: THREE.Object3D, x: number, z: number, options: { sink?: number; turn?: number; size?: number; roll?: number; tip?: number } = {}) => { const { sink = 0, turn = 0, size = 1, roll = 0, tip = 0 } = options; what.position.set(x, groundAt(x, z) - sink, z); what.rotation.set(tip, turn, roll, 'YXZ'); what.scale.setScalar(size); outside.add(what); inTheWay.push(what); return what; };
   air.adopt(rocksA); air.adopt(rocksB); air.adopt(boulder); air.adopt(cliff, { tint: new THREE.Color(0.86, 0.84, 0.82) }); air.adopt(trunk, { tint: new THREE.Color(1.1, 1.05, 1) }); air.adopt(bush, { leaves: true });
   ship.traverse((one) => { if (/sail/i.test(one.name)) one.visible = false; });
   air.adopt(ship, { tint: new THREE.Color(0.5, 0.52, 0.47), soaked: 0.85, rough: 0.9 });
@@ -63,7 +65,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   const mass = 1 / (sunAt.y + 0.506 * (Math.asin(sunAt.y) * 180 / Math.PI + 6.08) ** -1.636);
   SUN.setRGB(...[5.802, 13.558, 33.1].map((ray, i) => Math.exp(-(ray * 8 + 5.2 * 1.2 + [0.65, 1.881, 0.085][i]! * 15) * 1e-3 * mass)) as [number, number, number]);
   const surfaceAt = (x: number, z: number): number => { const y = groundAt(x, z); if (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1) return 0; if (landed.has('far') && Math.abs(x) < half && z <= -length && z > -length - height) return Math.max(y, 0.0) ; return y; };
-  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false, listened = false, turn = false; const bolt = new THREE.Vector3();
+  let stands = false, shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false, listened = false, turn = false; const bolt = new THREE.Vector3();
   /** Lightning, and the thunder that follows it to where the player stands. */
   const strike = ({ body, tell }: Moment, x: number, y: number, z: number, size: number) => { weather.strike(x, y, z, size); const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz); tell({ kind: 'thunder', far, side: (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far, size }); };
 
@@ -131,7 +133,13 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
         sudden: Math.min(1, weather.flashing * 1.6 + Math.max(0, 0.3 - struck)), shake: shake + now.wave * 0.12 + (opened && since < 1.5 ? 0.22 * smooth(0.1, 1.4, since) : 0),
       });
     },
-    prepare(gpu, { dt, journey }) { skylight.update(gpu, dt * (1 - journey.still), islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2); if (outside.visible) waves.update(gpu); },
+    prepare(gpu, { dt, journey, body }) {
+      skylight.update(gpu, dt * (1 - journey.still), islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2);
+      if (!stands) { stands = true; const above = fromAbove(gpu, inTheWay, ISLAND.ship); shore.stand(gpu, above.tops, above.at); above.done(); }
+      // The sea already runs while the walls still stand, so the waves have found their way when they fall.
+      waves.update(gpu); shore.update(gpu, air.u.clock.value as number, islandWeather(journey.story).wave, body);
+    },
+    lighten(gpu) { shore.lighten(gpu); },
     near: (body) => (shell.lies && atFeet(body, shell.home) ? { what: 'shell', which: 0 } : null),
     step(body, left) { if (Math.abs(body.x) < half && body.z > -length - height) return; sand.press(body.x, body.z, body.yaw, left, groundAt); },
     summon(body) { const z = Math.max(ISLAND.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },

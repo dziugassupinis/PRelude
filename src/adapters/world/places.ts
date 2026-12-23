@@ -24,6 +24,7 @@ export interface Place {
   /** How high a step lifts the head, compared with a normal floor. */ readonly spring?: number;
   update(now: Moment, mood: Mood): void;
   /** Work for the graphics card before the picture is drawn. */ prepare?(renderer: THREE.WebGPURenderer, now: Moment): void;
+  /** This computer is too slow: smaller simulations from now on. */ lighten?(renderer: THREE.WebGPURenderer): void;
   /** A foot came down. */ step?(body: Body, left: boolean): void;
   /** What can be touched from here. */ near?(body: Body): { what: Touchable; which: number } | null; /** The player touched it. */ touched?(which: number, body: Body): void;
   /** Brings the door to someone who lingers. */ summon?(body: Body): void;

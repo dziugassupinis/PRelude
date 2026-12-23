@@ -2,7 +2,7 @@
 import { LANDS } from '../../../core/lands.ts';
 import { MOUNTAIN, groundAt as ridgeAt } from '../../../core/mountain.ts';
 import { mix, noise, smooth } from '../../../core/noise.ts';
-import { GRID, LIGHT, MAP, type LandId } from './shape.ts';
+import { GRID, LIGHT, MAP, SHORE, type LandId } from './shape.ts';
 
 /** Every triangle of a grid. With `points`, each square is folded along the diagonal that is more level, so a ridge that runs across the grid stays a line. */
 function weave(across: number, along: number, points?: Float32Array): Uint32Array { const index = new Uint32Array(across * along * 6); for (let j = 0, at = 0; j < along; j++) for (let i = 0; i < across; i++, at += 6) { const a = j * (across + 1) + i, b = a + 1, c = a + across + 1, d = c + 1; if (points && Math.abs(points[a * 3 + 1]! - points[d * 3 + 1]!) > Math.abs(points[b * 3 + 1]! - points[c * 3 + 1]!)) index.set([a, b, c, b, d, c], at); else index.set([a, b, d, a, d, c], at); } return index; }
@@ -23,7 +23,8 @@ function land(id: LandId, after: boolean): void {
     position.set([x, y, z], at); normal.set([-dx / size, 2 * e / size, -dz / size], at);
     if (light) shade[at / 3] = lit(read, x, y, z, light, 1.2, 1.09, 34);
   }
-  const index = weave(across, along); postMessage({ map, position, normal, index, shade }, { transfer: [map.buffer, position.buffer, normal.buffer, index.buffer, shade.buffer] });
+  const bed = new Float32Array(id === 'island' ? SHORE.across * SHORE.along : 0); if (bed.length) for (let j = 0, at = 0; j < SHORE.along; j++) for (let i = 0; i < SHORE.across; i++, at++) bed[at] = groundAt(SHORE.cell * SHORE.bend * Math.sinh((i + 0.5 - SHORE.across / 2) / SHORE.bend), SHORE.near - (j + 0.5) * SHORE.deep);
+  const index = weave(across, along); postMessage({ map, position, normal, index, shade, bed }, { transfer: [map.buffer, position.buffer, normal.buffer, index.buffer, shade.buffer, bed.buffer] });
 }
 
 /** Sharp ridges that branch: folded noise, where each finer layer only shows on the ridges of the one before. The finest are rounder, because the grid would cut them into teeth. */

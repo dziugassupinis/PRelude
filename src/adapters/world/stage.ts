@@ -54,7 +54,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     return one;
   }
 
-  let lensFov = 62, sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, swing = 0, shutting = false, opens = TUNING.door.opens as number, lift = 0, running = 0;
+  let lensFov = 62, sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, swing = 0, shutting = false, opens = TUNING.door.opens as number, lift = 0, running = 0, lightened = false;
   function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; lensFov = camera.aspect > 1.4 ? 62 : 70; camera.fov = lensFov; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
   addEventListener('resize', resize); resize(); host.append(renderer.domElement);
 
@@ -160,7 +160,10 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     /** How many of the picture's points are really drawn. The rest is worked out from the frames before. */
     get scale(): number { return scale; }, set scale(value: number) { scale = value; lens.picture.setResolutionScale(scale); },
     get exposure(): number { return exposure; }, set exposure(value: number) { exposure = value; },
-    soften(): void { if (scale > 0.55) api.scale = Math.max(0.55, scale - 0.09); else { sharpness = Math.max(0.8, sharpness * 0.85); resize(); } },
+    /** Smaller simulations, in this world and in those to come. */
+    lighten(): void { for (const place of places.values()) place.lighten?.(renderer); },
+    /** Called whenever the picture can't keep up. Simulations go first, because nobody sees that they got coarser. */
+    soften(): void { if (!lightened) { lightened = true; api.lighten(); } if (scale > 0.55) api.scale = Math.max(0.55, scale - 0.09); else { sharpness = Math.max(0.8, sharpness * 0.85); resize(); } },
   };
   return api;
 }

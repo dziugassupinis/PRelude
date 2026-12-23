@@ -5,11 +5,12 @@ import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, normalize, cam
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import type { Air } from './air.ts';
+import type { Shore } from './shore.ts';
 import type { Shape } from '../ground/shape.ts';
 import { buildPrints } from '../prints.ts';
 
 export interface SandLook { readonly ripples: Surface; readonly fine: Surface; readonly stony: Surface }
-export function buildSand(air: Air, shape: Shape, look: SandLook) {
+export function buildSand(air: Air, shore: Shore, shape: Shape, look: SandLook) {
   const geometry = new THREE.BufferGeometry(), { u, here, noise } = air;
   geometry.setIndex(new THREE.BufferAttribute(shape.index, 1)); geometry.setAttribute('position', new THREE.BufferAttribute(shape.position, 3)); geometry.setAttribute('normal', new THREE.BufferAttribute(shape.normal, 3)); geometry.computeBoundingSphere();
   const at = here.xz, high = here.y, spots = noise(vec3(at.mul(0.013), 0.31)).toVar(), lumps = noise(vec3(at.mul(0.06), 0.73)).toVar();
@@ -18,7 +19,8 @@ export function buildSand(air: Air, shape: Shape, look: SandLook) {
 
   /** Everything the sea covered is seabed. It stays soaked. */
   const bed = smoothstep(ISLAND.sea + 0.35, ISLAND.sea - 0.25, high.add(lumps.r.sub(0.5).mul(0.5))), stones = clamp(smoothstep(0.5, 0.62, spots.g.add(lumps.g.sub(0.5).mul(0.35)).add(stone.arh.b.sub(0.5).mul(0.22))).mul(bed.mul(0.8).add(0.25)), 0, 1);
-  const lap = smoothstep(0.55, 0.05, high.sub(u.sea)), soaked = clamp(max(max(bed, lap), u.wet.mul(0.92)), 0, 1).toVar();
+  /** The living shore knows where water was a moment ago, and how fast that dries. */
+  const live = shore.at(at).toVar(), known = shore.takes(at, float(0)).toVar(), lap = mix(smoothstep(0.55, 0.05, high.sub(u.sea)), live.w, known), soaked = clamp(max(max(bed, lap), u.wet.mul(0.92)), 0, 1).toVar();
   const relief = mix(wide.arh.b.mul(0.65).add(near.arh.b.mul(0.35)), stone.arh.b, stones), pool = clamp(smoothstep(0.5, 0.37, relief.mul(0.42).add(lumps.r.mul(0.6)).add(spots.r.mul(0.18))).mul(bed.mul(0.95).add(u.wet.mul(0.5))), 0, 1).mul(smoothstep(0.93, 0.985, normalWorldGeometry.y)).toVar();
 
   const dry = wide.colour.mul(near.colour.div(0.42).clamp(0.45, 1.6)).mul(vec3(1.14, 1.05, 0.94)).mul(mix(float(1), grains.arh.b.mul(0.5).add(0.76), close)), ground = mix(dry, stone.colour.mul(vec3(0.94, 0.95, 0.98)), stones), weed = smoothstep(0.5, 0.68, spots.b.add(lumps.b.mul(0.2)).sub(0.1)).mul(bed).mul(stones);
@@ -32,7 +34,7 @@ export function buildSand(air: Air, shape: Shape, look: SandLook) {
 
   const material = new THREE.MeshStandardNodeMaterial();
   material.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
-  air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) }, { /* Wet sand mirrors too dully for anyone to tell, and searching there would cost half a millisecond. */ wet: pool.mul(smoothstep(-0.02, 0.05, high.sub(u.sea))) });
+  air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) }, { /* Wet sand mirrors too dully for anyone to tell, and searching there would cost half a millisecond. */ wet: pool.mul(smoothstep(-0.02, 0.05, high.sub(u.sea))).mul(smoothstep(0.03, 0.01, live.y.mul(known))) });
   const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.name = 'sand';
 
   const prints = buildPrints(air.settle, { colour: mix(vec3(0.2, 0.155, 0.11), vec3(0.05, 0.045, 0.04), soaked), dent: 0.62, edge: 0.14 });
