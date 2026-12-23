@@ -2,6 +2,7 @@
 import { Visit, type VisitEvent } from './app/visit.ts';
 import { botStep } from './core/bot.ts';
 import { CHAPTERS } from './core/chapters.ts';
+import { TUNING } from './core/tuning.ts';
 import { linkWriter, readLink } from './adapters/links/invitation-link.ts';
 import { buildScreen } from './adapters/screen/screen.ts';
 import { buildSound } from './adapters/sound/sound.ts';
@@ -68,8 +69,9 @@ async function play(): Promise<void> {
     const real = (now - last) / 1000; last = now;
     if (!paused) advance(Math.min(real, 0.05));
     world.render();
-    const { within } = visit, offered = visit.lessons.offer(paused ? 0 : real, within === 'friend'); screen.reach(within, within === 'door' ? journey.index === 0 && journey.time > 1.6 : offered);
-    screen.teach(visit.stage === 'walking' ? visit.lessons.lesson : null);
+    const { within } = visit, offered = visit.lessons.offer(paused ? 0 : real, within === 'door' ? null : within); screen.reach(within, within === 'door' ? journey.index === 0 && journey.time > 1.6 : offered);
+    // With the shell at the ear there is something to hear, so this is the moment to say how.
+    screen.teach(visit.stage !== 'walking' ? null : journey.listening && !ears.on && journey.held < TUNING.shell.hint ? 'listen' : visit.lessons.lesson);
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
@@ -78,7 +80,7 @@ async function play(): Promise<void> {
     const index = CHAPTERS.findIndex(({ id }) => id === chapter); await Promise.resolve();
     visit.start(); screen.title('gone'); screen.hint(false);
     for (const [i, place] of world.places) if (i < index) { place.object.visible = false; if (!world.origins[i]) world.origins[i] = world.origins[i - 1]!.clone(); }
-    Object.assign(journey, { index, phase: 'inside', sealed: true, door: 0, opening: false, asked: false, time: 0, since: 0, story: 0, summoned: false });
+    Object.assign(journey, { index, phase: 'inside', sealed: true, door: 0, opening: false, asked: false, time: 0, since: 0, story: 0, summoned: false, listening: false, still: 0 });
     body.x = 0; body.z = z ?? -3.2; body.yaw = yaw; body.pitch = pitch; world.jumped(journey);
     if (story > 0) { react([{ type: 'unfolding', chapter: CHAPTERS[index]!.id }]); Object.assign(journey, { phase: 'outside', since: 20, story }); }
     for (let i = 0; i < 90; i++) { world.update(1 / 30, journey, body); } world.exposure = world.mood.exposure;

@@ -10,6 +10,10 @@ export function glowing(vertexNode, colour, options: Partial<THREE.Material> = {
   material.colorNode = vec3(0); material.outputNode = colour; material.mrtNode = mrt({ velocity: vec4(0) });
   return material;
 }
+/** The same shapes again, but only in the depth and right in front of the lens. Bright specks that stay in one place need it while the camera moves, or the steady camera drags them along. */
+export function marked(vertexNode): THREE.MeshBasicNodeMaterial {
+  const material = new THREE.MeshBasicNodeMaterial(); Object.assign(material, { transparent: true, colorWrite: false, depthWrite: true, fog: false, side: THREE.DoubleSide }); material.vertexNode = vec4(vertexNode.xy, 0, vertexNode.w); return material;
+}
 /** Something see-through that moves leaves no depth, and then the steady camera holds on to points it left behind. This draws only the depth, after everything else. */
 export function trace(mesh: THREE.Mesh): THREE.Mesh {
   const material = new THREE.MeshBasicNodeMaterial(); Object.assign(material, { transparent: true, colorWrite: false, depthWrite: true, side: THREE.DoubleSide, fog: false }); material.positionNode = mesh.material.positionNode;

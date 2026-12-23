@@ -14,5 +14,9 @@ export const TUNING = {
   lessons: { after: 1.2, least: 3.5, most: 9 },
   /** Touching something alive: metres, how far off the middle of the view in radians, seconds until the next one, how fast the light runs on in metres per second, and how long the hint stays. */
   touch: { reach: 6.5, aside: 0.6, again: 0.45, speed: 17, shown: 8 },
+  /** Something lying on the ground: metres, and how far aside in radians. Then the seconds at most that it is held, until time stands still, and until it runs again. */
+  shell: { reach: 2.9, aside: 1.05, longest: 15, stops: 0.8, runs: 0.55, /** How long the hint about the sound stays. */ hint: 6 },
+  /** Loose stones on the moon: metres per second squared, then speed ahead and up as a part of its own and a part of the walk, radians to the side, how far a foot reaches, and what is left after a bounce. */
+  stones: { gravity: 0.42, along: [2.2, 0.78], up: [1.1, 0.26], aside: 0.24, foot: 0.36, bounce: 0.38 },
   text: { why: 120 },
 } as const;

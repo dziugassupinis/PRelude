@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { ISLAND, groundAt, islandBounds, islandProgress, islandWeather, pathX } from '../../../core/island.ts';
 import { mix, smooth } from '../../../core/noise.ts';
 import { TUNING } from '../../../core/tuning.ts';
+import { atFeet } from '../../../core/reach.ts';
 import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
 import { model, surface } from '../load.ts';
@@ -16,6 +17,7 @@ import { buildDome } from './dome.ts';
 import { buildDuneGrass, buildPalms } from './palms.ts';
 import { buildSand } from './sand.ts';
 import { buildSea } from './sea.ts';
+import { buildShell } from './shell.ts';
 import { workOut } from '../ground/shape.ts';
 import { lead, lingering } from '../guide.ts';
 import { buildWaves } from './waves.ts';
@@ -34,7 +36,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   await breath();
   const skylight = buildSkylight(lumps), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
   const sand = buildSand(air, shape, { ripples, fine, stony }), sea = buildSea(air, waves, ripples); await breath();
-  const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(skylight); await breath();
+  const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(skylight), shell = buildShell(air, groundAt); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight }, { alone: true });
 
   const object = new THREE.Group(), outside = new THREE.Group(), doorAt = new THREE.Vector3(ISLAND.door.x, groundAt(ISLAND.door.x, ISLAND.door.z) + 0.05, ISLAND.door.z);
@@ -49,7 +51,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   put(cliff, -78, -40, { sink: 13, turn: 1.25, size: 2.5 }); put(cliff.clone(), 88, -46, { sink: 13, turn: -1.2, size: 2.6 });
   put(trunk, 6.2, -26, { sink: 0.08, turn: 2.3 });
   for (const [x, z, turn, size] of [[-9, 0.5, 0, 0.8], [9, 2, 2, 0.75], [-16, -8, 4, 0.9], [18, -13, 1, 0.85], [-24, -15, 3, 1], [25, -20, 5, 1], [2, 14, 2, 1.1], [-12, 14, 0.5, 1]] as const) put(bush.clone(), x, z, { sink: 0.1, turn, size });
-  outside.add(dome.object, sand.object, sea.object, palms.object, grass.object, weather.object, door.object);
+  outside.add(dome.object, sand.object, sea.object, palms.object, grass.object, weather.object, shell.object, door.object);
   object.add(room.object, outside);
 
   // The roof hangs on the wall behind, and unfolds with it.
@@ -60,7 +62,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   const mass = 1 / (sunAt.y + 0.506 * (Math.asin(sunAt.y) * 180 / Math.PI + 6.08) ** -1.636);
   SUN.setRGB(...[5.802, 13.558, 33.1].map((ray, i) => Math.exp(-(ray * 8 + 5.2 * 1.2 + [0.65, 1.881, 0.085][i]! * 15) * 1e-3 * mass)) as [number, number, number]);
   const surfaceAt = (x: number, z: number): number => { const y = groundAt(x, z); if (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1) return 0; if (landed.has('far') && Math.abs(x) < half && z <= -length && z > -length - height) return Math.max(y, 0.0) ; return y; };
-  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false;
+  let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0, trembled = false, listened = false; const bolt = new THREE.Vector3();
   /** Lightning, and the thunder that follows it to where the player stands. */
   const strike = ({ body, tell }: Moment, x: number, y: number, z: number, size: number) => { weather.strike(x, y, z, size); const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz); tell({ kind: 'thunder', far, side: (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far, size }); };
 
@@ -75,11 +77,11 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
     },
     height: surfaceAt, progress: (_, z) => islandProgress(z),
     update(moment, mood) {
-      const { dt, journey, body, camera, origin, calm, tell } = moment;
+      const { dt, clock, journey, body, camera, origin, calm, tell } = moment, /** The time that passes for everything but the player and the light. */ flows = dt * (1 - journey.still);
       const { story, since, phase } = journey, now = islandWeather(story), opened = phase !== 'inside', { u } = air;
-      u.clock.value += dt; (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, dt * 0.25);
+      u.clock.value += flows; u.still.value = smooth(0, 1, journey.still); (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, flows * 0.25);
       Object.assign(skylight.u.storm, { value: now.storm }); skylight.u.cover.value = mix(0.56, 1, smooth(8, 32, story)); skylight.u.haze.value = mix(0.0011, 0.0024, now.storm);
-      waves.u.clock.value += dt; waves.u.storm.value = now.storm;
+      waves.u.clock.value += flows; waves.u.storm.value = now.storm;
 
       // Walls: a tremble, light through the cracks, and down they go.
       if (opened) {
@@ -99,26 +101,37 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       air.sun.color.copy(SUN); air.sun.intensity = 15 * clear * 0.62; air.sun.shadow.autoUpdate = clear > 0.01;
       const step = 68 / 3072 * 8; air.sun.target.position.set(Math.round((origin.x + body.x - Math.sin(body.yaw) * 14) / step) * step, origin.y, Math.round((origin.z + body.z - Math.cos(body.yaw) * 14) / step) * step); air.sun.position.copy(air.sun.target.position).addScaledVector(sunAt, 130);
 
+      // The shell stops everything. One last bolt strikes in front of the player and stays in the sky. Its thunder only comes when time goes on.
+      if (journey.listening !== listened) {
+        listened = journey.listening; const { yaw } = body, aim = Math.max(-0.5, Math.min(0.5, yaw)) + 0.16;
+        if (listened) { bolt.set(body.x - Math.sin(aim) * 330, now.sea, body.z - Math.cos(aim) * 330); weather.strike(bolt.x, bolt.y, bolt.z, 1.1); tell({ kind: 'lift' }); }
+        else { shell.drop(body); weather.again(); struck = 0; shake = Math.max(shake, 0.4); const dx = bolt.x - body.x, dz = bolt.z - body.z, far = Math.hypot(dx, dz); tell({ kind: 'drop' }); tell({ kind: 'thunder', far: 150, side: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / far, size: 1.1 }); }
+      }
+      shell.update(dt, journey.listening, journey.still, camera, origin);
+
       // Lightning, on time. After the story it goes on by itself.
       while (nextStrike < STRIKES.length && story > STRIKES[nextStrike]![0]) { const [, x, z, size] = STRIKES[nextStrike]!, wreck = x === ISLAND.ship.x; strike(moment, x, wreck ? 21 : now.sea, z, size); if (size > 1) shake = Math.max(shake, 0.5); nextStrike += 1; struck = 0; }
-      struck += dt; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; strike(moment, Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
-      weather.update(dt, now, calm);
+      struck += flows; if (nextStrike === STRIKES.length && struck > 4.2) { struck = 0; strike(moment, Math.sin(u.clock.value as number) * 180, now.sea, -330, 1); }
+      weather.update(flows, now, calm);
       sea.update(camera.position.clone().sub(origin), now.wave, mix(-430, -218, smooth(36, 66, story)));
       dome.update(camera.position);
 
       // The light waits in the room, leads across the beach, and slips under the door.
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside');
       let hiding = 1; if (!opened || since < 1.9) light.set(0, 1.5 + smooth(0, 1.6, since) * 0.35 * Number(opened), -4.1);
-      else hiding = lead(light, body, doorAt, { pathX, heightAt: (x, z) => Math.max(surfaceAt(x, z), now.sea) + Math.max(0, 5 - gone) * 0.3, far: Math.max(3.2, 10 - Math.max(0, idle - 3) * 0.7), summoned: journey.summoned, clock: u.clock.value as number });
+      else hiding = lead(light, body, doorAt, { pathX, heightAt: (x, z) => Math.max(surfaceAt(x, z), now.sea) + Math.max(0, 5 - gone) * 0.3, far: Math.max(3.2, 10 - Math.max(0, idle - 3) * 0.7), summoned: journey.summoned, clock });
+      // It shows the shell to whoever comes near, and then goes on ahead.
+      const { home } = shell; if (!shell.taken && !journey.summoned && phase === 'outside' && body.z < home.z + 13 && body.z > home.z - 0.6) light.set(home.x + Math.cos(clock * 1.5) * 0.42, home.y + 0.62 + Math.sin(clock * 0.9) * 0.1, home.z + Math.sin(clock * 1.5) * 0.42);
       wisp.intensity = 7 * mix(1, 0.55, Number(opened)) * mix(0.15, 1, hiding); room.u.orb.value = opened ? 9 * (1 - smooth(1.2, 2.6, since)) : 9; room.u.fill.value = 0.02 * (1 - (room.u.open.value as number));
       halo.value = mix(1, 0.4, Number(opened)); door.u.strip.value = 1 + (1 - hiding) * 1.6;
 
       Object.assign(mood, {
-        exposure: !opened ? 1.05 : mix(mix(1.05, 0.6, smooth(1.4, 3.2, since)), 1.25, smooth(18, 42, story)), adapts: opened && since < 4 ? 1.1 : 2.4, rain: calm ? 0 : now.rain * 0.85, grade: now.storm, wisp: light, hurry: opened && since < 6 ? 2.2 : 1.3,
+        exposure: !opened ? 1.05 : mix(mix(1.05, 0.6, smooth(1.4, 3.2, since)), 1.25, smooth(18, 42, story)), adapts: opened && since < 4 ? 1.1 : 2.4, rain: calm ? 0 : now.rain * 0.85 * (1 - journey.still), grade: now.storm, wisp: light, hurry: opened && since < 6 ? 2.2 : 1.3,
         sudden: Math.min(1, weather.flashing * 1.6 + Math.max(0, 0.3 - struck)), shake: shake + now.wave * 0.12 + (opened && since < 1.5 ? 0.22 * smooth(0.1, 1.4, since) : 0),
       });
     },
-    prepare(gpu, { dt, journey }) { skylight.update(gpu, dt, islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2); if (outside.visible) waves.update(gpu); },
+    prepare(gpu, { dt, journey }) { skylight.update(gpu, dt * (1 - journey.still), islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2); if (outside.visible) waves.update(gpu); },
+    near: (body) => (shell.lies && atFeet(body, shell.home) ? { what: 'shell', which: 0 } : null),
     step(body, left) { if (Math.abs(body.x) < half && body.z > -length - height) return; sand.press(body.x, body.z, body.yaw, left, groundAt); },
     summon(body) { const z = Math.max(ISLAND.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     sun: () => ({ direction: sunAt, power: (1 - islandWeather(0).storm) * (air.sun.intensity / 9.3) }),

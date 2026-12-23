@@ -9,7 +9,7 @@ import { settler } from '../settle.ts';
 
 export type Air = ReturnType<typeof buildAir>;
 export function buildAir(skylight: Skylight, shape: Shape, wispLamp: THREE.PointLight) {
-  const u = { sea: uniform(-2.2), storm: uniform(0), rain: uniform(0), wind: uniform(4), clock: uniform(0), /** Where the wind goes. */ gale: uniform(new THREE.Vector2(0.18, 1).normalize()), origin: uniform(new THREE.Vector3()), /** How wet the open ground is. */ wet: uniform(0), flash: uniform(0) };
+  const u = { sea: uniform(-2.2), storm: uniform(0), rain: uniform(0), wind: uniform(4), clock: uniform(0), /** Where the wind goes. */ gale: uniform(new THREE.Vector2(0.18, 1).normalize()), origin: uniform(new THREE.Vector3()), /** How wet the open ground is. */ wet: uniform(0), flash: uniform(0), /** 1 while time stands still. */ still: uniform(0) };
   const sun = new THREE.DirectionalLight('#ffffff', 3), flash = new THREE.DirectionalLight('#c6d4ff', 0);
   sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2;
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -30, near: 10, far: 260 });

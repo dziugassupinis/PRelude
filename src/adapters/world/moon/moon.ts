@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { MOON, groundAt, moonBounds, moonProgress, moonSky, pathX } from '../../../core/moon.ts';
 import { mix, smooth } from '../../../core/noise.ts';
-import { reachable } from '../../../core/ripple.ts';
+import { reachable } from '../../../core/reach.ts';
 import { TUNING } from '../../../core/tuning.ts';
 import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
@@ -16,6 +16,7 @@ import type { Loan } from '../stage.ts';
 import { GLOWS, buildMoonAir } from './air.ts';
 import { buildDust } from './dust.ts';
 import { buildJellies } from './jellies.ts';
+import { buildLoose } from './loose.ts';
 import { buildDeepSky } from './sky.ts';
 import { buildSquids } from './squids.ts';
 
@@ -33,13 +34,13 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
   const [shape, boulder] = await Promise.all([workOut('moon'), model('island/coast_rocks_05')]);
   await breath();
   const air = buildMoonAir(lumps, shape, wisp), sky = buildDeepSky(lumps); await breath();
-  const dust = buildDust(air, shape, { wide, near }); await breath();
+  const dust = buildDust(air, shape, { wide, near }), loose = buildLoose(air, dust.stone); await breath();
   const squids = buildSquids(air), jellies = buildJellies(air); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight: air.sky, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight: air.sky }, { alone: true });
 
   const object = new THREE.Group(), outside = new THREE.Group(), doorAt = new THREE.Vector3(MOON.door.x, groundAt(MOON.door.x, MOON.door.z) + 0.05, MOON.door.z); object.name = 'moon'; door.object.position.copy(doorAt); air.dusted(boulder);
   for (const [x, z, sink, turn, size] of [[-7.6, -14, 0.6, 1, 1.5], [8.6, -21, 0.62, 2.2, 1.1], [15, -39, 0.6, 4.4, 3.4], [-10.5, -44, 0.62, 0.3, 1.7], [9.5, -57, 0.62, 5.6, 1.3], [-12, -66, 0.6, 3, 2.6], [18, -88, 0.6, 4, 4.2], [-9.4, -96, 0.62, 5, 1.5], [10.2, -112, 0.62, 0.4, 1.9], [-12.6, -127, 0.62, 2.6, 2.2], [7.2, -139, 0.62, 1.5, 1.4], [-30, -30, 0.6, 2, 5], [34, -140, 0.6, 0.9, 6]] as const) { const one = boulder.clone(); one.position.set(x, groundAt(x, z) - sink * size, z); one.rotation.y = turn; one.scale.setScalar(size); outside.add(one); }
-  outside.add(sky.object, dust.object, squids.object, jellies.object, door.object); object.add(room.object, outside);
+  outside.add(sky.object, dust.object, loose.object, squids.object, jellies.object, door.object); object.add(room.object, outside);
 
   const { slabs } = room, adrift = { roof: slabs.roof, far: slabs.far, left: slabs.left, right: slabs.right, back: slabs.backShut }, homes = new Map(Object.entries(adrift).map(([name, one]) => [name, one.position.clone()]));
   const pivot = new THREE.Vector3(), turned = new THREE.Quaternion(), angles = new THREE.Euler(), eyes = new THREE.Vector3(), light = new THREE.Vector3(0, 1.5, -4.1), told = new Set<string>();
@@ -77,12 +78,13 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
       room.u.open.value = open;
       if (opened) { if (!told.has('tremble')) { told.add('tremble'); tell({ kind: 'adrift' }); } for (const name of Object.keys(adrift) as (keyof typeof adrift)[]) if (drift(name, since) && !told.has(name)) { told.add(name); shake = 0.22; } }
       // Each squid calls from far away, above the player, and once more when it leaves. A jellyfish rings when it finds its place.
-      const sideOf = (at: THREE.Vector3) => { const dx = at.x - body.x, dz = at.z - body.z; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / (Math.hypot(dx, dz) + 0.01); };
+      const sideOf = (at: { readonly x: number; readonly z: number }) => { const dx = at.x - body.x, dz = at.z - body.z; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / (Math.hypot(dx, dz) + 0.01); };
       if (!jumped && phase === 'outside') {
         for (const [i, one] of squids.all.entries()) for (const when of [0.06, 0.4, 0.74]) { const name = `call ${i} ${when}`; if (now.squids > one.late + when * 0.8 && !told.has(name)) { told.add(name); tell({ kind: 'call', far: one.mesh.position.distanceTo(eyes.set(body.x, eye, body.z)), side: sideOf(one.mesh.position) * 0.7, size: one.size / 1.5 }); } }
         for (const [i, one] of jellies.all.entries()) if (one.lined > 0.97 && !told.has(`chime ${i}`)) { told.add(`chime ${i}`); if (i % 2 === 0) tell({ kind: 'chime', side: sideOf(one.now) * 0.8, which: i / 2, loud: 0.4 }); }
       }
       for (const { which, order } of reached) tell({ kind: 'chime', side: sideOf(jellies.all[which]!.now) * 0.8, which: order, loud: order === 0 ? 1 : 0.42 - order * 0.004 });
+      if (phase === 'outside') for (const { which, hard, landed } of loose.update(dt, body)) { const one = loose.stones[which]!; tell({ kind: 'knock', side: sideOf(one) * 0.6, far: Math.hypot(one.x - body.x, one.z - body.z), hard, landed }); }
       shake *= Math.exp(-dt * 2.6); dust.float(opened ? since : 0);
 
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside');
@@ -91,7 +93,7 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
       Object.assign(mood, { exposure: mix(1.05, 1.3, open), adapts: 2, rain: 0, grade: 0.05, wisp: light, hurry: 1, shake, white: 0, frost: 0 });
     },
     step(body, left) { if (surfaceAt(body.x, body.z) !== 0) dust.press(body.x, body.z, body.yaw, left, groundAt); },
-    friend: (body) => reachable(body, surfaceAt(body.x, body.z) + TUNING.walk.eye, jellies.all.map(({ now }) => now)),
+    near(body) { const which = reachable(body, surfaceAt(body.x, body.z) + TUNING.walk.eye, jellies.all.map(({ now }) => now)); return which === null ? null : { what: 'friend', which }; },
     touched(which) { jellies.touch(which); },
     summon(body) { const z = Math.max(MOON.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     dispose() { air.sun.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [wide, near].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },

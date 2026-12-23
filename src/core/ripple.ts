@@ -1,18 +1,4 @@
 import { TUNING } from './tuning.ts';
-import type { Body } from './walk.ts';
-
-/** Something in the air that can be touched, in metres from the threshold. */
-export interface Floating { readonly x: number; readonly y: number; readonly z: number }
-
-/** The one a hand would reach: near, and close to where the player looks. `eye` is the height of the eyes. */
-export function reachable(body: Pick<Body, 'x' | 'z' | 'yaw' | 'pitch'>, eye: number, all: readonly Floating[]): number | null {
-  const { reach, aside } = TUNING.touch, flat = Math.cos(body.pitch), ahead = [-Math.sin(body.yaw) * flat, Math.sin(body.pitch), -Math.cos(body.yaw) * flat] as const; let best: number | null = null, least: number = aside;
-  for (const [i, one] of all.entries()) {
-    const dx = one.x - body.x, dy = one.y - eye, dz = one.z - body.z, away = Math.hypot(dx, dy, dz); if (away > reach || away < 0.01) continue;
-    const off = Math.acos(Math.max(-1, Math.min(1, (dx * ahead[0] + dy * ahead[1] + dz * ahead[2]) / away))); if (off < least) { least = off; best = i; }
-  }
-  return best;
-}
 
 /** Light that runs from one animal to the next, in both directions, until the last one had it. */
 export class Ripples {

@@ -1,6 +1,6 @@
 /**
  * Lets a bot walk and records everything the player would hear, faster than real time.
- * node scripts/listen.ts [seconds]   WAIT=12 stands still first. FROM=mountain or FROM=moon begins in that world. TOUCH=1 touches every jellyfish it can reach. Writes shots/walk.wav and shots/walk.png, and prints how loud each part is.
+ * node scripts/listen.ts [seconds]   WAIT=12 stands still first. FROM=mountain or FROM=moon begins in that world, FROM=island,30,-62 in the middle of it. TOUCH=1 touches every jellyfish it can reach, and picks up the shell. Writes shots/walk.wav and shots/walk.png, and prints how loud each part is.
  */
 import { writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -14,8 +14,8 @@ const { wav, picture, rows } = await page.evaluate(async ([seconds, wait, from, 
   type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
   const { game } = window as Any, path = '/src/adapters/sound/sound.ts', { buildDesk } = await import(/* @vite-ignore */ path) as Any, RATE = 32_000, STEP = 1 / 25, offline = new OfflineAudioContext(2, seconds * RATE, RATE), desk = buildDesk(offline), { journey, body } = game.visit;
   await desk.load(); await desk.samples.load('prelude'); game.hold(true); game.ears.hear = (noise: Any) => desk.events.hear(noise); game.ears.react = (event: Any) => { marks.push(`${event.type}${event.chapter ? ` ${event.chapter}` : ''} ${offline.currentTime.toFixed(1)}`); desk.react(event); }; game.ears.step = (ground: string) => desk.events.step(ground); game.ears.update = (dt: number) => desk.update(dt, journey, body);
-  const marks: string[] = [], stories: number[] = []; game.begin(); if (from) { await game.jump(from, 0, -2.6); journey.time = 0; } const idle = Number(wait); game.bot(idle === 0);
-  for (let t = STEP; t < seconds - 0.1; t += STEP) void offline.suspend(t).then(() => { if (t > idle) game.bot(true); game.advance(STEP); if (touches && game.visit.within === 'friend' && Math.round(t / STEP) % 50 === 0) { marks.push(`touch ${offline.currentTime.toFixed(1)}`); game.touch(); } if (Math.round(t / STEP) % 25 === 0) stories.push(journey.index * 100 + Math.round(journey.story)); return offline.resume(); });
+  const marks: string[] = [], stories: number[] = []; game.begin(); const [world, story, z] = from.split(','); if (world) { await game.jump(world, Number(story ?? 0), Number(z ?? -2.6)); if (!story) journey.time = 0; } const idle = Number(wait); game.bot(idle === 0);
+  for (let t = STEP; t < seconds - 0.1; t += STEP) void offline.suspend(t).then(() => { if (t > idle) game.bot(true); game.advance(STEP); if (touches && (game.visit.within === 'friend' && Math.round(t / STEP) % 50 === 0 || game.visit.within === 'shell' && !marks.some((one) => one.startsWith('touch')))) { marks.push(`touch ${offline.currentTime.toFixed(1)}`); game.touch(); } if (Math.round(t / STEP) % 25 === 0) stories.push(journey.index * 100 + Math.round(journey.story)); return offline.resume(); });
   const sound = await offline.startRendering(), [left, right] = [sound.getChannelData(0), sound.getChannelData(1)], db = (v: number) => (20 * Math.log10(v + 1e-6)).toFixed(0), rows: string[] = [marks.join(', ')];
   for (let s = 0; s + 5 <= seconds; s += 5) { let sum = 0, top = 0; for (let i = s * RATE; i < (s + 5) * RATE; i++) { sum += (left[i]! ** 2 + right[i]! ** 2) / 2; top = Math.max(top, Math.abs(left[i]!), Math.abs(right[i]!)); } rows.push(`${String(s).padStart(4)} s  ${db(Math.sqrt(sum / (5 * RATE))).padStart(4)} dB, loudest ${db(top)} dB, story ${stories[s] ?? ''}`); }
   // A picture of the sound: time to the right, pitch upwards, brightness is loudness.

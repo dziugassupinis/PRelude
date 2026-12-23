@@ -18,6 +18,9 @@ const feeling = (id: string, story: number): readonly [number, number] => { if (
 
 export function buildMusic(context: BaseAudioContext, samples: Samples, to: AudioNode) {
   let part: Part | null = null, bar: number | null = null, begins = 0, stand = context.createGain(), recording: AudioBufferSourceNode | null = null, asked = false, endClock = 0, rolling = false; stand.connect(to);
+  // Small, a little hollow, and at the right ear: the way into the shell.
+  const shell = context.createGain(), hollow = context.createBiquadFilter(), thin = context.createBiquadFilter(), dull = context.createBiquadFilter(), ear = context.createStereoPanner(); hollow.type = 'peaking'; hollow.frequency.value = 620; hollow.Q.value = 1.6; hollow.gain.value = 7; thin.type = 'highpass'; thin.frequency.value = 210; dull.type = 'lowpass'; dull.frequency.value = 2300; ear.pan.value = 0.5; shell.gain.value = 1.5; shell.connect(thin).connect(hollow).connect(dull).connect(ear).connect(to);
+  let parked: number | null = null;
   const pipes = context.createPeriodicWave(new Float32Array(PIPES.length), new Float32Array(PIPES)), pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
   /** Two instruments nobody recorded, because they don't exist. */
   function make({ instrument, midi, at, long, loud }: Tone, start: number, stand: GainNode): void {
@@ -39,19 +42,22 @@ export function buildMusic(context: BaseAudioContext, samples: Samples, to: Audi
     source.connect(tone).connect(gain).connect(pan).connect(stand); source.start(when); source.stop(stop + 0.05);
   }
   /** Lets what still sounds fade, and gives the next part a clean start. */
-  function hush(seconds: number): void { const old = stand; old.gain.setTargetAtTime(0, context.currentTime, seconds / 3); setTimeout(() => old.disconnect(), seconds * 2500 + 500); stand = context.createGain(); stand.connect(to); }
+  function hush(seconds: number, into: AudioNode = to): void { const old = stand; old.gain.setTargetAtTime(0, context.currentTime, seconds / 3); setTimeout(() => old.disconnect(), seconds * 2500 + 500); stand = context.createGain(); stand.connect(into); }
 
   return {
     /** The chord of this bar, or the long one the moon begins with. */
     chord: () => BARS[bar ?? 23]!,
     update(dt: number, journey: Journey): void {
-      const { chapter: { id }, phase, since, story, time, opening, sealed } = journey, now = context.currentTime, wanted = partAt(id, { phase, since, story, time, opening });
-      if (wanted === null && part !== null) { hush(opening ? 2.6 : 1.2); part = bar = null; }
+      const { chapter: { id }, phase, since, story, time, opening, sealed, listening } = journey, now = context.currentTime, wanted = partAt(id, { phase, since, story, time, opening, listening });
+      if (wanted === null && part !== null) { parked = null; hush(opening ? 2.6 : 1.2); part = bar = null; }
+      // Into the shell and out again. Outside the music goes on where it was.
+      if (wanted === 'shell' && part !== 'shell') { parked = part === null ? null : bar; hush(0.7, shell); part = bar = null; }
+      if (wanted !== null && wanted !== 'shell' && part === 'shell') { hush(0.5); part = null; bar = parked; rolling = false; }
       if (wanted !== null) {
         if (part === null) begins = now + 0.06;
         if (now + AHEAD >= begins) { if (begins < now) begins = now + 0.05; bar = nextBar(wanted, bar); part = wanted; for (const tone of arrange(wanted, bar, ...feeling(id, story))) play(tone, begins, stand); begins += BAR[wanted]; }
       }
-      if (id === 'island' && story > 40 && !rolling && !opening) { const roll = samples.get('roll'); if (roll) { rolling = true; const source = context.createBufferSource(), gain = context.createGain(); Object.assign(source, { buffer: roll, loop: true, loopStart: 2, loopEnd: 6 }); gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.34, now + 20); source.connect(gain).connect(stand); source.start(now); } }
+      if (id === 'island' && story > 40 && !rolling && !opening && !listening) { const roll = samples.get('roll'); if (roll) { rolling = true; const source = context.createBufferSource(), gain = context.createGain(); Object.assign(source, { buffer: roll, loop: true, loopStart: 2, loopEnd: 6 }); gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.34, now + 20); source.connect(gain).connect(stand); source.start(now); } }
       // The real thing, for the last room: the whole piece, as Kimiko Ishizaka plays it.
       if ((id === 'moon' && story > 12 || id === 'end') && !asked) { asked = true; void samples.load('prelude').catch(() => undefined); }
       if (id === 'end' && sealed) {

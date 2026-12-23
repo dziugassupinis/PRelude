@@ -67,7 +67,7 @@ export function buildScreen(links: LinkWriter) {
     },
     stage(name: string): void { dataset.stage = name; pause.hidden = name !== 'paused'; },
     /** Something can be opened or touched from here. The first time it also says how. */
-    reach(what: 'door' | 'friend' | null, teach: boolean): void { if (what === null) { delete dataset.reach; return; } dataset.reach = teach ? 'teach' : ''; if (teach && shown !== what) { shown = what; get('open').replaceChildren(...within[what]!); } },
+    reach(what: keyof typeof WORDS.within | null, teach: boolean): void { if (what === null) { delete dataset.reach; return; } dataset.reach = teach ? 'teach' : ''; if (teach && shown !== what) { shown = what; get('open').replaceChildren(...within[what]!); } },
     /** A hint about something the player hasn't tried yet. */
     teach(lesson: string | null): void { for (const [name, list] of Object.entries(lessons)) list.classList.toggle('on', name === lesson); },
     reveal(invitation: Invitation | null): void { ask(invitation !== null, !calm); showPr(invitation); end.hidden = false; },

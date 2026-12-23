@@ -14,7 +14,7 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${server.resolvedUrls!.local[0]}?fixed`);
 await page.waitForSelector('body[data-ready]', { timeout: 45_000 });
 const rows = await page.evaluate(async (only) => {
-  type Game = { hold(on: boolean): void; advance(dt: number): void; jump(chapter: string, story: number, z?: number, yaw?: number, pitch?: number): Promise<void>; world: { scale: number; render(): void; renderer: { backend: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } } } } };
+  type Game = { touch(): void; hold(on: boolean): void; advance(dt: number): void; jump(chapter: string, story: number, z?: number, yaw?: number, pitch?: number): Promise<void>; world: { scale: number; render(): void; renderer: { backend: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } } } } };
   const { game } = window as unknown as { game: Game }, { queue } = game.world.renderer.backend.device, out: string[] = [];
   const measure = async (name: string) => {
     game.hold(true); await queue.onSubmittedWorkDone();
@@ -26,8 +26,8 @@ const rows = await page.evaluate(async (only) => {
     out.push(`${name.padEnd(10)} ${each.toFixed(1).padStart(5)} ms per picture, of which processor ${work[count >> 1]!.toFixed(1)} ms, slowest ${work.at(-1)!.toFixed(1)} ms`);
     game.hold(false);
   };
-  const MOMENTS: [string, string, number, number?, number?][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125], ['blizzard', 'mountain', 8, -20], ['slide', 'mountain', 28.9, -60], ['night', 'mountain', 54, -112], ['drift', 'moon', 0, -3], ['squids', 'moon', 32, -56], ['avenue', 'moon', 58, -112]];
-  for (const [name, chapter, story, z, yaw] of MOMENTS) if (!only || only.split(',').includes(name)) { await game.jump(chapter, story, z, yaw ?? 0); await measure(name); }
+  const MOMENTS: [string, string, number, number?, number?][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['still', 'island', 34, -72], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125], ['blizzard', 'mountain', 8, -20], ['slide', 'mountain', 28.9, -60], ['night', 'mountain', 54, -112], ['drift', 'moon', 0, -3], ['squids', 'moon', 32, -56], ['avenue', 'moon', 58, -112]];
+  for (const [name, chapter, story, z, yaw] of MOMENTS) if (!only || only.split(',').includes(name)) { await game.jump(chapter, story, z, yaw ?? 0); if (name === 'still') game.touch(); await measure(name); }
   return out;
 }, process.env.ONLY ?? '');
 console.log(`${width} x ${height} at ${dpr}\n${rows.join('\n')}`);

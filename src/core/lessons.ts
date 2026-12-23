@@ -1,4 +1,5 @@
 import type { Journey } from './journey.ts';
+import type { Touchable } from './reach.ts';
 import { TUNING } from './tuning.ts';
 import type { Body } from './walk.ts';
 
@@ -10,11 +11,11 @@ export class Lessons {
   lesson: Lesson | null = null;
   private shown = 0; private walked = 0; private turned = 0; private ran = 0; private yaw = 0; private readonly learned = new Set<Lesson>();
 
-  private offered = 0; private touched = false;
+  private readonly offered = new Map<Touchable, number>(); private readonly touched = new Set<Touchable>();
   /** Whether to say how to touch: while something is near, until it was done once or read for long enough. */
-  offer(dt: number, near: boolean): boolean { if (near) this.offered += dt; return near && !this.touched && this.offered < TUNING.touch.shown; }
+  offer(dt: number, near: Touchable | null): boolean { if (!near) return false; const read = (this.offered.get(near) ?? 0) + dt; this.offered.set(near, read); return !this.touched.has(near) && read < TUNING.touch.shown; }
   /** The player knows now. */
-  touch(): void { this.touched = true; }
+  touch(what: Touchable): void { this.touched.add(what); }
 
   update(dt: number, journey: Journey, body: Body, running: boolean): void {
     const speed = Math.hypot(body.vx, body.vz), { least, most } = TUNING.lessons;

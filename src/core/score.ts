@@ -22,12 +22,13 @@ const FIGURE = [0, 1, 2, 3, 4, 2, 3, 4] as const;
  * its restless chords, the mountain rests on the quiet bars before them, and the moon hangs on the long low G that
  * only the last room resolves.
  */
-const PARTS = { first: [0, 3], bright: [4, 10], dark: [11, 18], wave: [19, 22], glass: [14, 18], organ: [23, 30] } as const;
+const PARTS = { first: [0, 3], bright: [4, 10], dark: [11, 18], wave: [19, 22], glass: [14, 18], organ: [23, 30], shell: [0, 3] } as const;
 export type Part = keyof typeof PARTS;
 
 /** What plays now, or null for silence. */
-export function partAt(chapter: ChapterId, now: { readonly phase: string; readonly since: number; readonly story: number; readonly time: number; readonly opening: boolean }): Part | null {
+export function partAt(chapter: ChapterId, now: { readonly phase: string; readonly since: number; readonly story: number; readonly time: number; readonly opening: boolean; /** The shell is at the player's ear. */ readonly listening?: boolean }): Part | null {
   if (now.opening) return null;
+  if (now.listening) return 'shell';
   if (chapter === 'room') return now.time > 1.6 ? 'first' : null;
   if (chapter === 'island') return now.phase === 'inside' || now.since < 1.5 ? null : now.story < 19 ? 'bright' : now.story < 43 ? 'dark' : 'wave';
   // Thin notes in the wind, then nothing until the sky is clear.
@@ -41,13 +42,15 @@ export function nextBar(part: Part, before: number | null): number { const [from
 export type Instrument = 'piano' | 'harp' | 'violin' | 'cello' | 'bass' | 'glass' | 'organ';
 export interface Tone { readonly instrument: Instrument; readonly midi: number; /** Seconds after the bar begins. */ readonly at: number; readonly long: number; /** 0 to 1. */ readonly loud: number }
 /** Seconds one bar takes. */
-export const BAR: Record<Part, number> = { first: 5.6, bright: 4.2, dark: 3.9, wave: 3.6, glass: 6.4, organ: 7.2 };
+export const BAR: Record<Part, number> = { first: 5.6, bright: 4.2, dark: 3.9, wave: 3.6, glass: 6.4, organ: 7.2, shell: 4.6 };
 
 /** One bar, arranged for the world it sounds in. `storm` and `wave` go from 0 to 1. */
 export function arrange(part: Part, bar: number, storm: number, wave: number): Tone[] {
   const chord = BARS[bar]!, length = BAR[part], tones: Tone[] = [];
   // The empty room: one hand, one note at a time, each left alone to fade.
   if (part === 'first') return FIGURE.map((which, i) => ({ instrument: 'piano', midi: chord[which], at: i * length / 8, long: i === 0 ? 5 : 2.6, loud: i === 0 ? 0.62 : 0.5 - 0.1 * Number(i > 4) }));
+  // Inside the shell: the piece as it begins, at the pace at which someone would play it for themselves.
+  if (part === 'shell') return [...FIGURE, ...FIGURE].map((which, i) => ({ instrument: 'piano', midi: chord[which], at: i * length / 16, long: i % 8 === 0 ? 3.4 : 1.8, loud: i % 8 === 0 ? 0.6 : 0.42 }));
   // The mountain: the same broken chord an octave higher, so thin that the wind nearly takes it.
   if (part === 'glass') return FIGURE.flatMap((which, i): Tone[] => (i === 5 ? [] : [{ instrument: 'glass', midi: chord[which] + 12, at: i * length / 8, long: 5, loud: (i === 0 ? 0.6 : 0.36 + 0.03 * which) * (1 + 0.5 * storm) }]));
   // The moon: one long breath per chord, very low and very wide. It grows while the sky wakes up.

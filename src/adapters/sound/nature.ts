@@ -25,6 +25,9 @@ export function buildNature(context: BaseAudioContext, samples: Samples, to: Aud
   const hiss = noise(context, 5, 0.35), rumble = noise(context, 7, 1);
   bed('wind', hiss, { tone: 'bandpass', at: 420, sharp: 0.8 }); bed('howl', hiss, { tone: 'bandpass', at: 640, sharp: 11, from: 2 }); bed('rumble', rumble, { at: 95, sharp: 0.7 });
   bed('gust', hiss, { tone: 'bandpass', at: 1150, sharp: 16, from: 1 }); bed('grains', hiss, { tone: 'highpass', at: 4200, from: 3 });
+  // The sea one hears in every shell: the noise of the room, coloured by the hollow it comes through.
+  const inside = context.createGain(); inside.gain.value = 0;
+  { const source = context.createBufferSource(), low = context.createBiquadFilter(), high = context.createBiquadFilter(), ear = context.createStereoPanner(); Object.assign(source, { buffer: hiss, loop: true }); low.type = high.type = 'bandpass'; low.frequency.value = 430; low.Q.value = 2.2; high.frequency.value = 1050; high.Q.value = 3.5; ear.pan.value = 0.5; source.connect(low).connect(inside); source.connect(high).connect(inside); inside.connect(ear).connect(to); source.start(0, 1.5); }
   let clock = 0, leaving = 0, world: ChapterId = 'room', now: Levels = {}, old: Levels = {};
   const turn = (body: Body, x: number, z: number) => { const dx = x - body.x, dz = z - body.z, far = Math.hypot(dx, dz) + 0.01; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / far; };
 
@@ -59,13 +62,15 @@ export function buildNature(context: BaseAudioContext, samples: Samples, to: Aud
     },
     update(dt: number, journey: Journey, body: Body): void {
       clock += dt;
-      const { chapter: { id }, phase, since, story, door } = journey, gust = 0.62 + 0.38 * Math.sin(clock * 0.43) * Math.sin(clock * 0.171 + 2) + 0.16 * Math.sin(clock * 1.3); let open = 0, level = 0;
+      const { chapter: { id }, phase, since, story, door, still } = journey, gust = 0.62 + 0.38 * Math.sin(clock * 0.43) * Math.sin(clock * 0.171 + 2) + 0.16 * Math.sin(clock * 1.3); let open = 0, level = 0;
       if (id !== world) { old = now; world = id; leaving = 1; }
       // The world behind can be heard until its door is shut.
       leaving = Math.max(0, leaving - dt / (journey.sealed ? 0.9 : 5));
       if (id === 'room') { now = island(0, null, gust); level = door * 0.28; open = 0.04 * door; }
       else if (id === 'end') now = {};
       else { now = id === 'island' ? island(story, body, gust) : id === 'mountain' ? mountain(story, body, gust) : moon(); open = phase === 'inside' ? 0 : smooth(1.1, 2.5, since) * (id === 'moon' ? 0.5 : 1); level = mix(id === 'mountain' ? 0.42 : 0.3, 1, phase === 'inside' ? 0 : smooth(1.1, 2.5, since)); if (door > 0) open *= 1 - 0.06 * door; }
+      // With the shell at the ear the storm is far away, behind a wall.
+      open *= (1 - still) ** 2; level *= 1 - 0.86 * still; glide(inside.gain, still * (0.11 + 0.05 * Math.sin(clock * 0.8)), 0.3);
       if (leaving > 0) { open = Math.max(open, 0.55 * leaving ** 2); level = Math.max(level, 0.62 * leaving); }
       glide(outside.gain, level); glide(walls.frequency, 260 * (19_000 / 260) ** open, 0.09);
       for (const [name, one] of beds) { const [gain, tone, side = 0] = now[name] ?? [0], [before, tuned] = old[name] ?? [0]; glide(one.gain.gain, mix(gain, Math.max(gain, before), leaving)); const pitch = before * leaving > gain ? tuned : tone; if (pitch) glide(one.tone.frequency, pitch, 0.3); glide(one.side.pan, Math.max(-0.7, Math.min(0.7, side))); }

@@ -7,7 +7,7 @@ import { wayBounds, type Bounds, type Spot } from './walk.ts';
  */
 export const ISLAND = {
   /** Height of the sea before it pulls back, and after. */ sea: -2.2, low: -8.6,
-  shore: -44, door: { x: 5, z: -138 }, ship: { x: -23, z: -99 },
+  shore: -44, door: { x: 5, z: -138 }, ship: { x: -23, z: -99 }, /** Left behind by the sea, a step beside the way. */ shell: { x: -1.75, z: -73 },
 } as const;
 
 /** The middle of the way, as x for every z. */

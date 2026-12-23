@@ -3,19 +3,23 @@
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, uv, vec2, vec3, vec4, float, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, cameraPosition, fract, floor, varying, normalize, smoothstep, length, max, sin, mix, instancedDynamicBufferAttribute } from 'three/tsl';
 import { chance } from '../../time/luck.ts';
-import { glowing } from '../glowing.ts';
+import { glowing, marked } from '../glowing.ts';
 import type { Air } from './air.ts';
 
-const DROPS = 7000, BOX = vec3(26, 15, 26), SPLASHES = 700, SEGMENTS = 190;
+/** Some drops can only be seen while they hang still, because a drop shows far less than a streak. */
+const DROPS = 13000, FALLING = 7000, BOX = vec3(26, 15, 26), SPLASHES = 700, SEGMENTS = 190;
 export function buildWeather(air: Air) {
   const { u, skylight, groundAt } = air, object = new THREE.Group(), seed = (n: number) => hash(instanceIndex.add(n * 7919)), quad = () => new THREE.PlaneGeometry(1, 1), sheet = (count, material, order) => { const mesh = new THREE.Mesh(quad(), material); mesh.count = count; mesh.frustumCulled = false; mesh.renderOrder = order; object.add(mesh); return mesh; };
   const light = skylight.ambient(vec3(0, 0.3, -1).normalize()).add(vec3(0.7, 0.8, 1).mul(u.flash.mul(0.3)));
 
   // --- rain: a box of drops that moves with the camera ---
   const blow = vec3(u.gale.x, 0, u.gale.y).mul(u.wind.mul(0.42)), fall = blow.add(vec3(0, -11.5, 0)), eye = cameraPosition, travelled = uniform(new THREE.Vector3());
-  const at = fract(vec3(seed(1), seed(2), seed(3)).add(travelled).sub(eye.div(BOX))).sub(0.5).mul(BOX).add(eye), top = cameraViewMatrix.mul(vec4(at, 1)).xyz, low = cameraViewMatrix.mul(vec4(at.add(fall.mul(0.024)), 1)).xyz, along = normalize(low.xy.sub(top.xy).add(0.00001)), here = top.add(low.sub(top).mul(positionGeometry.y.add(0.5)));
+  const at = fract(vec3(seed(1), seed(2), seed(3)).add(travelled).sub(eye.div(BOX))).sub(0.5).mul(BOX).add(eye), top = cameraViewMatrix.mul(vec4(at, 1)).xyz, low = cameraViewMatrix.mul(vec4(at.add(fall.mul(/* A drop that stands still is round. */ mix(float(0.024), float(0.0011).add(at.sub(eye).length().mul(0.00012)), u.still))), 1)).xyz, along = normalize(low.xy.sub(top.xy).add(0.00001)), here = top.add(low.sub(top).mul(positionGeometry.y.add(0.5)));
   const near = smoothstep(0.4, 1.6, top.z.negate()).mul(smoothstep(13, 8, top.z.negate()));
-  const drops = sheet(DROPS, glowing(cameraProjectionMatrix.mul(vec4(here.xy.add(vec2(along.y.negate(), along.x).mul(positionGeometry.x).mul(float(0.0032).add(top.z.negate().mul(0.0009)))), here.z, 1)), vec4(light.mul(u.rain).mul(varying(near)).mul(varying(seed(4)).mul(0.5).add(0.25)).mul(smoothstep(0, 0.4, uv().y)).mul(0.95), 1)), 6);
+  const streak = cameraProjectionMatrix.mul(vec4(here.xy.add(vec2(along.y.negate(), along.x).mul(positionGeometry.x).mul(mix(float(0.0032).add(top.z.negate().mul(0.0009)), float(0.0125).add(top.z.negate().mul(0.0014)), u.still))), here.z, 1));
+  // Each hanging drop is a small lens: dark in the middle, bright at its lower edge, with one sharp glint.
+  const round = uv().sub(0.5).mul(2), away = length(round), pearl = smoothstep(1, 0.8, away).mul(smoothstep(0.35, 0.95, away).mul(0.7).add(smoothstep(0.2, 1, uv().y).mul(0.55)).add(smoothstep(0.42, 0.12, length(round.sub(vec2(-0.3, -0.35)))).mul(3.4)).add(0.12));
+  const drops = sheet(DROPS, glowing(streak, vec4(light.mul(u.rain).mul(varying(near.mul(instanceIndex.lessThan(FALLING).select(float(1), u.still)))).mul(varying(seed(4)).mul(0.5).add(0.25)).mul(mix(smoothstep(0, 0.4, uv().y).mul(0.95), pearl.mul(9), u.still)), 1)), 6), hanging = sheet(DROPS, marked(streak), 51); hanging.name = 'hanging drops';
 
   // --- splashes: tiny crowns where drops land, on sand and on water ---
   const beat = u.clock.mul(3.1).add(seed(11)), turn = floor(beat), age = fract(beat), spot = vec2(hash(instanceIndex.add(turn.mul(131))), hash(instanceIndex.add(turn.mul(197)).add(50021))).sub(0.5).mul(17), xz = eye.xz.sub(u.origin.xz).add(spot), ground = max(groundAt(xz), u.sea).add(0.012), base = cameraViewMatrix.mul(vec4(vec3(xz.x, ground, xz.y).add(u.origin), 1)), wide = age.mul(0.085).add(0.02), high = sin(age.mul(Math.PI)).mul(0.075);
@@ -48,19 +52,22 @@ export function buildWeather(air: Air) {
     for (let arm = 0; arm < 6; arm++) { const p = main[6 + Math.floor(chance() * 44)]!, down = high * (0.1 + chance() * 0.26); lay(crooked(p, [p[0]! + (chance() - 0.5) * high * 0.55, p[1]! - down, p[2]! + (chance() - 0.5) * high * 0.2], 4, down * 0.4), wide * 0.42, 0.85); }
     a.needsUpdate = b.needsUpdate = true;
   }
-  let left = 0, strong = 1;
+  let left = 0, strong = 1; const stands = u.still;
   return {
     object, drops,
     /** Lightning at a place. `size` 1 lights up everything. */
     strike(x: number, y: number, z: number, size: number): void { draw(x, y, z, Math.max(130, Math.hypot(x, z) * 0.75)); left = 0.62; strong = size; skylight.u.flashAt.value.set(x, 90, z).normalize(); air.flash.position.set(x, 160, z).add(u.origin.value); air.flash.target.position.copy(u.origin.value).add(new THREE.Vector3(0, -5, -60)); air.flash.target.updateMatrixWorld(); },
     puff(which: 0 | 1 | 2 | 3): void { puffs.value.setComponent(which, u.clock.value); },
+    /** The bolt that stood in the sky strikes for a last time. */ again(): void { left = 0.5; },
+    /** `dt` is the time that passes for the rain. While it stands still, so does the last bolt, and glows on softly. */
     update(dt: number, storm: { rain: number; wind: number }, calm: boolean): void {
       const v = travelled.value, g = u.gale.value as THREE.Vector2, blowing = storm.wind * 0.42; v.x += g.x * blowing * dt / 26; v.y -= 11.5 * dt / 15; v.z += g.y * blowing * dt / 26;
-      drops.visible = splashes.visible = storm.rain > 0.02; dust.visible = u.clock.value - Math.max(...(puffs.value as THREE.Vector4).toArray()) < 4;
+      drops.visible = splashes.visible = storm.rain > 0.02; hanging.visible = storm.rain > 0.02 && stands.value > 0.5; dust.visible = u.clock.value - Math.max(...(puffs.value as THREE.Vector4).toArray()) < 4;
       left = Math.max(0, left - dt);
       // A strike flickers two or three times. For people who turned animations off it is one soft glow.
       const f = left / 0.62, flicker = calm ? f * 0.3 : left > 0 ? f ** 1.6 * (0.45 + 0.55 * Math.abs(Math.sin(f * 19))) : 0;
-      power.value = flicker * strong; bolt.visible = left > 0.12; u.flash.value = flicker * strong; skylight.u.flash.value = flicker * strong * 1.5; air.flash.intensity = flicker * strong * 5.5;
+      const glows = stands.value * (calm ? 0.12 : 0.2), lit = Math.max(flicker * strong * (1 - stands.value), glows);
+      power.value = Math.max(flicker * strong, stands.value * 0.5); bolt.visible = left > 0.12 || stands.value > 0.01; u.flash.value = lit; skylight.u.flash.value = lit * 1.5; air.flash.intensity = lit * 5.5;
     },
     get flashing(): number { return u.flash.value as number; },
   };

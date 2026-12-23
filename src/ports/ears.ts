@@ -5,7 +5,8 @@ import type { Body } from '../core/walk.ts';
 export type Noise =
   | { kind: 'thunder'; /** Metres away. Sound needs its time. */ far: number; side: number; /** 1 is a normal strike. */ size: number }
   | { kind: 'tremble' } | { kind: 'freeze' } | { kind: 'rip'; side: number; heavy: number } | { kind: 'crack'; side: number } | { kind: 'wall'; side: number; heavy: number } | { kind: 'shut' }
-  | { kind: 'adrift' } | { kind: 'call'; /** Metres away. */ far: number; side: number; /** 1 is the largest animal. */ size: number } | { kind: 'chime'; side: number; /** Which of the notes, counted upwards. */ which: number; /** 1 is the one that was touched. */ loud: number };
+  | { kind: 'adrift' } | { kind: 'call'; /** Metres away. */ far: number; side: number; /** 1 is the largest animal. */ size: number } | { kind: 'lift' } | { kind: 'drop' } | { kind: 'knock'; side: number; /** Metres away. */ far: number; /** 1 is a hard kick. */ hard: number; landed: boolean }
+  | { kind: 'chime'; side: number; /** Which of the notes, counted upwards. */ which: number; /** 1 is the one that was touched. */ loud: number };
 
 /** Everything that can be heard. Silent until the player asks for it. */
 export interface Ears {

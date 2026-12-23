@@ -34,7 +34,7 @@ export function buildDust(air: MoonAir, shape: Shape, look: { readonly wide: Sur
   const from = Array.from({ length: COUNT }, () => { const side = Math.floor(chance() * 4), a = chance(), y = chance() * height, x = side < 2 ? (side * 2 - 1) * half * 0.97 : (a * 2 - 1) * half, z = side < 2 ? -a * length : side === 2 ? -length * 0.98 : -0.1; return { at: side === 3 ? new THREE.Vector3((a * 2 - 1) * half, height * 0.98, -chance() * length) : new THREE.Vector3(x, y, z), way: new THREE.Vector3(x * 0.05 + (chance() - 0.5) * 0.16, 0.06 + chance() * 0.2, (z + length / 2) * 0.03 + (chance() - 0.5) * 0.16), spin: new THREE.Vector3(chance() - 0.5, chance() - 0.5, chance() - 0.5).multiplyScalar(1.6), size: 0.35 + chance() ** 3 * 2.4, late: chance() * 1.6 }; });
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), angles = new THREE.Euler(), place = new THREE.Vector3(), scale = new THREE.Vector3();
   return {
-    object: new THREE.Group().add(ground, stones, chips, prints.object), press: prints.press,
+    object: new THREE.Group().add(ground, stones, chips, prints.object), press: prints.press, /** The same stone, for those that lie loose. */ stone: rough,
     /** Seconds since the walls let go. */
     float(since: number): void { chips.visible = since > 0.2 && since < 60; if (!chips.visible) return; for (const [i, one] of from.entries()) { const t = Math.max(0, since - 0.4 - one.late); place.copy(one.at).addScaledVector(one.way, t * (1 + t * 0.05)); turn.setFromEuler(angles.set(one.spin.x * t, one.spin.y * t, one.spin.z * t)); chips.setMatrixAt(i, matrix.compose(place, turn, scale.setScalar(t > 0 ? one.size * Math.min(1, t * 3) : 0))); } chips.instanceMatrix.needsUpdate = true; },
   };

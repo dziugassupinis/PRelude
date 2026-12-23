@@ -33,15 +33,22 @@ export class Journey {
   /** Seconds that an early press still counts. */ private early = 0;
   /** Whether the way back is gone. */ sealed = true;
   /** Whether the door came to the player. */ summoned = false;
+  /** The shell is at the player's ear. */ listening = false;
+  /** 0 while time runs, 1 while everything outside stands still. */ still = 0;
+  /** Seconds the shell has been there. */ held = 0;
 
   get chapter(): Chapter { return CHAPTERS[this.index]!; }
   get next(): Chapter | null { return CHAPTERS[this.index + 1] ?? null; }
   /** 0 while there is time, 1 when everyone would run. */
-  get hurry(): number { return this.phase === 'outside' && !this.opening ? LANDS[this.chapter.id]?.hurry(this.story) ?? 0 : 0; }
+  get hurry(): number { return this.phase === 'outside' && !this.opening ? (LANDS[this.chapter.id]?.hurry(this.story) ?? 0) * (1 - this.still) : 0; }
   /** Someone runs, or should. */
   private hurried(now: Situation): boolean { return now.speed > TUNING.walk.speed * 1.15 || this.hurry > 0.5; }
   /** Whether the door can be touched from here. */
   canOpen(now: Situation): boolean { return this.next !== null && !this.opening && !this.asked && now.facesDoor && now.toDoor < (this.hurried(now) ? TUNING.door.fast.reach : TUNING.door.reach) && (this.phase === 'outside' || this.chapter.unfolds === 0); }
+
+  /** Time stops while someone listens. It goes on by itself after a while, so nobody can stay in it. */
+  listen(): void { if (this.phase === 'outside' && !this.opening) { this.listening = true; this.held = 0; } }
+  letGo(): void { this.listening = false; }
 
   touch(now: Situation): JourneyEvent[] {
     if (!this.canOpen(now)) { this.early = TUNING.door.early; return []; }
@@ -50,13 +57,16 @@ export class Journey {
   }
   private answer(now: Situation): JourneyEvent[] {
     if (!this.asked || this.opening || !now.nextReady || !this.next) return [];
-    this.opening = true;
+    this.opening = true; this.listening = false;
     return [{ type: 'opening', chapter: this.next.id, fast: this.fast }];
   }
 
   update(dt: number, now: Situation): JourneyEvent[] {
     const events: JourneyEvent[] = this.answer(now), { chapter } = this;
     this.time += dt;
+    if (this.listening && (this.held += dt) > TUNING.shell.longest) this.letGo();
+    this.still = this.listening ? Math.min(1, this.still + dt / TUNING.shell.stops) : Math.max(0, this.still - dt / TUNING.shell.runs);
+    const flows = dt * (1 - this.still);
     if (this.early > 0) { this.early -= dt; if (this.canOpen(now)) events.push(...this.touch(now)); }
     if (this.opening) this.door = Math.min(1, this.door + dt / (this.fast ? TUNING.door.fast.opens : TUNING.door.opens));
     if (!this.sealed && now.depth > 0.9 && now.backUnseen) { this.sealed = true; events.push({ type: 'sealed' }); }
@@ -67,8 +77,8 @@ export class Journey {
       this.since += dt;
       if (this.phase === 'unfolding' && this.since >= chapter.unfolds) { this.phase = 'outside'; events.push({ type: 'outside', chapter: chapter.id }); }
       const ahead = now.progress * chapter.plan - this.story;
-      this.story = Math.min(chapter.plan, this.story + dt * Math.min(TUNING.catchUp, 1 + Math.max(0, ahead) * 0.6));
-      if (this.phase === 'outside' && !this.summoned && !this.opening && this.time > chapter.limit && now.toDoor > TUNING.door.reach * 2) { this.summoned = true; this.story = chapter.plan; events.push({ type: 'summoned' }); }
+      this.story = Math.min(chapter.plan, this.story + flows * Math.min(TUNING.catchUp, 1 + Math.max(0, ahead) * 0.6));
+      if (this.phase === 'outside' && !this.summoned && !this.opening && !this.listening && this.time > chapter.limit && now.toDoor > TUNING.door.reach * 2) { this.summoned = true; this.story = chapter.plan; events.push({ type: 'summoned' }); }
     }
     if (this.door > TUNING.door.free && now.past > 0.05 && this.next) events.push(this.cross(this.next));
     return events;
@@ -76,7 +86,7 @@ export class Journey {
 
   private cross(to: Chapter): JourneyEvent {
     this.index += 1;
-    Object.assign(this, { phase: 'inside', time: 0, since: 0, story: 0, door: 0, opening: false, asked: false, fast: false, early: 0, sealed: false, summoned: false });
+    Object.assign(this, { phase: 'inside', time: 0, since: 0, story: 0, door: 0, opening: false, asked: false, fast: false, early: 0, sealed: false, summoned: false, listening: false, still: 0 });
     return { type: 'crossed', chapter: to.id };
   }
 }
