@@ -166,3 +166,19 @@ test('no wall flies through the player when the wind takes the room', async ({ p
   });
   expect(Object.keys(closest).length).toBeGreaterThan(4); for (const [name, metres] of Object.entries(closest)) expect(metres, name).toBeGreaterThan(0.3);
 });
+
+test('stepping through the first door never turns the picture black', async ({ page }) => {
+  await open(page, '');
+  const seen = await page.evaluate(async () => {
+    const { advance, world } = game as unknown as { advance(dt: number): void; world: { render(): void; canvas: HTMLCanvasElement } }, pen = new OffscreenCanvas(48, 30).getContext('2d', { willReadFrequently: true })!; let darkest = 0, passed = 0;
+    game.begin(); game.bot(true); game.hold(true);
+    for (let i = 0; i < 900 && passed < 12; i++) {
+      // Slowly in the doorway, because someone in a hurry may skip the bad moment.
+      const { door, index } = game.visit.journey, near = index > 0 || (door > 0.5 && game.visit.body.z < -6); advance(near ? 0.006 : 1 / 60); if (index > 0) passed++; if (!near && i % 8) continue;
+      // Without a new picture of the browser in between, parts of the scene would stay as they were.
+      await new Promise(requestAnimationFrame); world.render(); if (!near) continue; pen.drawImage(world.canvas, 0, 0, 48, 30); const { data } = pen.getImageData(0, 0, 48, 30); let dark = 0; for (let k = 0; k < data.length; k += 4) if (Math.max(data[k]!, data[k + 1]!, data[k + 2]!) < 6) dark++; darkest = Math.max(darkest, dark / (48 * 30));
+    }
+    return { darkest, passed };
+  });
+  expect(seen.passed).toBe(12); expect(seen.darkest).toBeLessThan(0.6);
+});

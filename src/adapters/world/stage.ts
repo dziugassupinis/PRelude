@@ -120,8 +120,8 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       wisp.object.visible = mood.wisp !== null || next?.object.visible === true;
       if (!wisp.object.visible) wisp.lamp.intensity = 0;
       wisp.update(dt, mood.hurry); light.at.value.copy(wisp.at); light.power.value = wisp.object.visible ? wisp.u.power.value : 0;
-      // A step from the doorway the hole would be cut by the lens, so the outside goes before that.
-      if (place.outside && journey.opening) { const near = camera.position.z - origin.z - place.doorAt.z < 0.16; place.outside.visible = !near; if (near) portal.set(null); }
+      // A step from the doorway the hole would be cut by the lens, so the outside goes before that. And once the eye is past the door, nothing could be seen through it any more: the picture would be black.
+      if (journey.opening) { const near = camera.position.z - origin.z - place.doorAt.z < 0.16; if (place.outside) place.outside.visible = !near; if (near) portal.set(null); }
 
       exposure += (mood.exposure - exposure) * (1 - Math.exp(-dt / mood.adapts * 1.6));
       renderer.toneMappingExposure = exposure;
