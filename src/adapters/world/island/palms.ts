@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** Palms and dune grass, grown in code. The wind pushes them in the shader: a sway in the evening, bent over in the storm. */
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, instancedBufferAttribute, texture, vec2, vec3, vec4, float, mix, sin, cos, normalize, length, positionGeometry, varyingProperty, cameraViewMatrix, faceDirection, uv, max, smoothstep, hash, normalMap, dot } from 'three/tsl';
+import { Fn, attribute, instancedBufferAttribute, texture, vec3, vec4, float, mix, sin, cos, normalize, length, positionGeometry, varyingProperty, cameraViewMatrix, faceDirection, uv, max, smoothstep, hash, dot } from 'three/tsl';
 import { groundAt, pathX } from '../../../core/island.ts';
 import { noise } from '../../../core/noise.ts';
 import type { Surface } from '../load.ts';

@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What every part of the island shares: its lights, its haze, the height of the ground, and how scans become part of the scene. */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, vec2, vec3, vec4, float, exp, normalize, length, positionWorld, cameraPosition, max, clamp, lights, mix, smoothstep, fog, normalMap, texture3D, normalWorld, dot, positionViewDirection, output } from 'three/tsl';
+import { Fn, uniform, texture, vec2, vec3, vec4, float, exp, normalize, length, positionWorld, cameraPosition, max, lights, mix, normalMap, texture3D, output } from 'three/tsl';
 import type { Skylight } from '../skylight.ts';
 import { MAP, type Shape } from './shape.ts';
 

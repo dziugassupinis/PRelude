@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The light that leads the way: a small, very bright heart, a soft halo, and sparks that follow it. */
 import * as THREE from 'three/webgpu';
-import { uniform, uv, vec3, vec4, float, length, smoothstep, sin, instanceIndex, hash, positionGeometry, cameraProjectionMatrix, cameraViewMatrix, varying, pow, fract } from 'three/tsl';
+import { uniform, uv, vec3, vec4, length, smoothstep, sin, instanceIndex, hash, positionGeometry, cameraProjectionMatrix, cameraViewMatrix, varying, pow, fract } from 'three/tsl';
 import { glowing } from './glowing.ts';
 import { GLOW } from './room.ts';
 
@@ -18,7 +18,7 @@ export function buildWisp() {
   sprite(1, u.at, u.size.mul(1.5), vec4(vec3(glow).mul(pow(smoothstep(1, 0, d), 3.2).mul(0.85).add(smoothstep(0.085, 0.045, d).mul(42)).add(pow(smoothstep(0.4, 0, d), 3).mul(3))).mul(u.power).mul(breathe), 1));
   const r = (n: number) => hash(instanceIndex.add(n * 1013)), age = fract(u.clock.mul(r(1).mul(0.22).add(0.16)).add(r(2)));
   const drift = vec3(r(3).sub(0.5), r(4).sub(0.35), r(5).sub(0.5)).mul(age.mul(1.5).add(0.16)).add(vec3(sin(u.clock.mul(1.3).add(r(6).mul(40))), sin(u.clock.mul(1.7).add(r(7).mul(40))), sin(u.clock.add(r(8).mul(40)))).mul(0.05));
-  sprite(SPARKS, u.at.sub(u.tail.mul(age)).add(drift.mul(u.size)), u.size.mul(r(9).mul(0.016).add(0.006)), vec4(vec3(glow).mul(smoothstep(1, 0.1, d)).mul(varying(age.oneMinus().mul(smoothstep(0, 0.1, age)))).mul(u.power).mul(9), 1));
+  sprite(SPARKS, u.at.sub(u.tail.mul(age)).add(drift.mul(u.size)), u.size.mul(r(9).mul(0.009).add(0.004)), vec4(vec3(glow).mul(smoothstep(1, 0.1, d)).mul(varying(age.oneMinus().mul(smoothstep(0, 0.1, age)))).mul(u.power).mul(9), 1));
   const lamp = new THREE.PointLight(GLOW, 0, 0, 2);
   return {
     object, lamp, at, u,

@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The ground: rippled dry sand, wet sand that mirrors the sky, stones on the seabed, puddles where the sea was. */
 import * as THREE from 'three/webgpu';
-import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, min, normalize, cameraViewMatrix, normalWorldGeometry, sin, sub, fract, uv, instancedBufferAttribute, instanceIndex, hash, length, positionLocal, cos, transformNormalToView, vec4, pow, mrt } from 'three/tsl';
+import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, min, normalize, cameraViewMatrix, normalWorldGeometry, sin, fract, uv, hash, length, vec4, pow, mrt } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import type { Air } from './air.ts';

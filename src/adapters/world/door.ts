@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The red door. It stands in a wall or all by itself, and opens away from the player. */
 import * as THREE from 'three/webgpu';
-import { texture, uniform, uv, vec2, vec3, float, normalMap, lights, mix, smoothstep, positionLocal } from 'three/tsl';
+import { texture, uniform, uv, vec2, vec3, float, normalMap, lights, mix, smoothstep, positionLocal, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TUNING } from '../../core/tuning.ts';
 import type { Surface } from './load.ts';
@@ -31,14 +31,14 @@ export function buildDoor(look: DoorLook, options: { alone: boolean }) {
   const object = new THREE.Group(), leaf = new THREE.Group(), u = { fill: uniform(0.004), glow: uniform(1), strip: uniform(1) };
   const finish = (material: THREE.MeshStandardNodeMaterial, albedo, roughness, behind: boolean) => {
     material.colorNode = albedo; material.roughnessNode = roughness; material.envNode = vec3(0); material.lightsNode = lights(look.lamps); material.fog = false;
-    material.emissiveNode = look.skylight ? look.skylight.glow({ albedo, roughness, ao: float(1), metal: material.metalnessNode }) : albedo.mul(vec3(0.62, 0.78, 1)).mul(u.fill);
-    if (behind) material.maskNode = look.portal.through();
+    material.emissiveNode = look.skylight ? look.skylight.glow({ albedo, roughness, ao: float(1), metal: material.metalnessNode }) : albedo.mul(vec3(0.8, 0.82, 1)).mul(u.fill).mul(normalWorld.y.mul(0.75).add(normalWorld.x.mul(0.45)).add(0.6).max(0.05));
+    if (behind) material.maskNode = look.portal.through(float(1));
     return material;
   };
   const grain = uv().mul(vec2(0.42, 1)), paint = (behind: boolean) => {
     const material = new THREE.MeshStandardNodeMaterial(), arh = texture(look.wood.arh, grain.yx), worn = smoothstep(0.5, 0.86, arh.b.add(smoothstep(0.35, 0, positionLocal.y.add(H / 2)).mul(0.16)));
     material.normalNode = normalMap(texture(look.wood.normal, grain.yx), vec2(0.4));
-    return finish(material, mix(vec3(0.33, 0.016, 0.013), vec3(0.2, 0.012, 0.01), worn), mix(float(0.3), float(0.5), arh.g), behind);
+    return finish(material, mix(vec3(0.52, 0.03, 0.022), vec3(0.3, 0.018, 0.014), worn), mix(float(0.3), float(0.5), arh.g), behind);
   };
   const red = paint(true), trim = paint(false), brass = finish(Object.assign(new THREE.MeshStandardNodeMaterial(), { metalnessNode: float(1) }), vec3(0.72, 0.48, 0.2), float(0.27), true);
 

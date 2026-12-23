@@ -7,6 +7,7 @@ import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
 import { model, surface } from '../load.ts';
 import type { Place } from '../places.ts';
+import { release } from '../release.ts';
 import { buildRoom } from '../room.ts';
 import { buildSkylight } from '../skylight.ts';
 import type { Loan } from '../stage.ts';
@@ -27,7 +28,7 @@ const fall = (t: number): number => { if (t <= 0) return 0; if (t < 1) return t 
 /** Seconds of story at which lightning strikes, where, and how strong. The one at 44.5 hits the wreck. */
 const STRIKES = [[26.5, 150, -640, 0.45], [30.5, -260, -560, 0.6], [34.6, 60, -480, 0.8], [38.4, -120, -420, 0.8], [41.6, 210, -390, 0.7], [44.5, -23, -99, 1.25], [48.2, 130, -330, 0.9], [51.4, -90, -360, 1], [54.2, 30, -340, 1.1], [57, 170, -300, 1], [59.6, -60, -310, 1.15], [62.2, 20, -320, 1.25]] as const;
 
-export async function buildIsland({ walls, floor, bounce, portal, renderer, wisp, halo, breath }: Loan): Promise<Place> {
+export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, breath }: Loan): Promise<Place> {
   const [shape, ripples, fine, stony, bark, ship, rocksA, rocksB, boulder, cliff, trunk, bush] = await Promise.all([workOut(), surface('island/aerial_beach_01'), surface('island/damp_beach_sand'), surface('island/coast_sand_rocks_02'), surface('island/palm_bark'), model('island/ship_pinnace'), model('island/coast_land_rocks_02'), model('island/coast_land_rocks_03'), model('island/coast_rocks_05'), model('island/coastal_cliff_04'), model('island/dead_tree_trunk_02'), model('island/searsia_lucida')]);
   await breath();
   const skylight = buildSkylight(), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
@@ -48,11 +49,10 @@ export async function buildIsland({ walls, floor, bounce, portal, renderer, wisp
   put(trunk, 6.2, -26, { sink: 0.08, turn: 2.3 });
   for (const [x, z, turn, size] of [[-9, 0.5, 0, 0.8], [9, 2, 2, 0.75], [-16, -8, 4, 0.9], [18, -13, 1, 0.85], [-24, -15, 3, 1], [25, -20, 5, 1], [2, 14, 2, 1.1], [-12, 14, 0.5, 1]] as const) put(bush.clone(), x, z, { sink: 0.1, turn, size });
   outside.add(dome.object, sand.object, sea.object, palms.object, grass.object, weather.object, door.object);
-  object.add(room.object, outside, air.sun, air.sun.target, air.flash, air.flash.target);
+  object.add(room.object, outside);
 
   // The roof hangs on the wall behind, and unfolds with it.
-  const { slabs } = room; slabs.backShut.attach(slabs.roof);
-  const roofPivot = new THREE.Group(); roofPivot.position.set(0, height, 0); slabs.backShut.add(roofPivot); roofPivot.attach(slabs.roof);
+  const { slabs } = room, roofPivot = new THREE.Group();
 
   const sunAt = skylight.u.sun.value as THREE.Vector3, SUN = new THREE.Color(), light = new THREE.Vector3(0, 1.5, -4.1), up = new THREE.Vector3(), landed = new Set<string>(), start = pathX(-3);
   void start;
@@ -63,7 +63,7 @@ export async function buildIsland({ walls, floor, bounce, portal, renderer, wisp
   let shake = 0, idle = 0, struck = 0, nextStrike = 0, gone = 0;
 
   return {
-    id: 'island', object, room, outside, door, doorAt,
+    id: 'island', object, room, outside, lights: [air.sun, air.sun.target, air.flash, air.flash.target], door, doorAt,
     ground: (x, z) => (Math.abs(x) < half && z > -length - (landed.has('far') ? height : 0) && z < 0 ? 'wood' : groundAt(x, z) < ISLAND.sea + 0.2 ? 'wet sand' : 'sand'),
     bounds: (journey) => (journey.phase === 'outside' ? islandBounds(() => journey.door > 0.45, doorAt) : roomBounds(() => false)),
     height: surfaceAt, progress: (_, z) => islandProgress(z),
@@ -75,6 +75,8 @@ export async function buildIsland({ walls, floor, bounce, portal, renderer, wisp
 
       // Walls: a tremble, light through the cracks, and down they go.
       if (opened) {
+        // Only now, because until then that wall may still be the one with the doorway.
+        if (!roofPivot.parent) { roofPivot.position.set(0, height, 0); slabs.backShut.add(roofPivot); slabs.roof.position.set(0, 0, 0); roofPivot.add(slabs.roof); }
         const crack = smooth(0.2, 1.4, since), tremble = calm ? 0 : Math.sin(since * 63) * 0.0016 * crack * (1 - smooth(1.4, 1.6, since));
         const angle = (name: keyof typeof FALLS) => { const t = (since - FALLS[name]) / FALL; if (t >= 1 && !landed.has(name)) { landed.add(name); shake = Math.max(shake, 1); weather.puff(({ far: 0, right: 1, left: 2, back: 3 } as const)[name]); } return crack * 0.012 + tremble + fall(t) * (Math.PI / 2 - 0.012 + ({ far: 0.02, right: 0.015, left: 0.02, back: -0.05 } as const)[name]); };
         slabs.far.rotation.x = -angle('far'); slabs.right.rotation.z = -angle('right'); slabs.left.rotation.z = angle('left'); const back = angle('back'); slabs.backShut.rotation.x = back;
@@ -114,6 +116,6 @@ export async function buildIsland({ walls, floor, bounce, portal, renderer, wisp
     step(body, left) { if (Math.abs(body.x) < half && body.z > -length - height) return; up.set(groundAt(body.x - 0.1, body.z) - groundAt(body.x + 0.1, body.z), 0.2, groundAt(body.x, body.z - 0.1) - groundAt(body.x, body.z + 0.1)).normalize(); sand.press(body.x, groundAt(body.x, body.z), body.z, body.yaw, left, up); },
     summon(body) { const z = Math.max(ISLAND.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     sun: () => ({ direction: sunAt, power: (1 - islandWeather(0).storm) * (air.sun.intensity / 9.3) }),
-    dispose() { object.removeFromParent(); void renderer; },
+    dispose() { air.sun.intensity = air.flash.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [ripples, fine, stony, bark].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },
   };
 }

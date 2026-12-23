@@ -23,7 +23,9 @@ export function groundAt(x: number, z: number): number {
   const near = smooth(2.6, 9, Math.hypot(x, z + 3.2)), under = smooth(ISLAND.shore + 2, ISLAND.shore - 14, z);
   const dunes = hills(x * 0.045 + 4, z * 0.06, 4) * mix(1.1, 0.5, under) * near * mix(0.35, 1, smooth(3, 20, away)), ripples = hills(x * 0.23, z * 0.23 + 7, 3) * 0.34 * under * mix(0.45, 1, smooth(1.5, 6, away));
   const door = smooth(7, 2, Math.hypot(x - ISLAND.door.x, z - ISLAND.door.z)), height = beach + bed + deep + inland + sides + dunes + ripples;
-  return mix(height, ISLAND.sea - 5.2, door);
+  // A level bed for the room and for the walls that fall around it.
+  const beside = Math.max(Math.abs(x) - 5.6, -9.8 - z, z - 6.4), bed0 = smooth(3.4, 0, beside);
+  return mix(mix(height, ISLAND.sea - 5.2, door), -0.17, bed0);
 }
 
 /** Free to roam, but not to get lost: the way is wide at the beach and narrower at the door. */

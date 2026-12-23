@@ -4,6 +4,7 @@ import { TUNING } from '../../core/tuning.ts';
 import { roomBounds } from '../../core/walk.ts';
 import { buildDoor } from './door.ts';
 import type { Place } from './places.ts';
+import { release } from './release.ts';
 import { buildRoom, GLOW, type RoomLook } from './room.ts';
 
 const { length } = TUNING.room, { width, height } = TUNING.door;
@@ -17,18 +18,18 @@ export function buildFirst(look: Omit<RoomLook, 'skylight' | 'lamps'>, wisp: THR
   door.object.position.copy(doorAt); gap.position.set(0, 0.012, -length - 0.005); way.position.set(0, height / 2, -length - 0.02);
   // Lamps of this kind shine along -z, so they are turned around to face the player.
   gap.rotation.y = way.rotation.y = Math.PI;
-  object.add(room.object, door.object, gap, way);
+  object.add(room.object, door.object);
   return {
-    id: 'room', object, room, outside: null, door, doorAt, ground: 'wood',
+    id: 'room', object, room, outside: null, lights: [gap, way], door, doorAt, ground: 'wood',
     bounds: (journey) => roomBounds(() => journey.door > 0.45), height: () => 0, progress: (_, z) => Math.min(1, -z / length),
     update({ clock, journey }, mood) {
       const open = door.gap(journey.door), breathe = 1 + Math.sin(clock * 1.7) * 0.05 + Math.sin(clock * 0.61) * 0.05, wide = Math.max(0.02, open) * width;
       gap.intensity = 210 * breathe * (1 - open * 0.8); way.width = wide; way.position.x = width / 2 - wide / 2; way.intensity = open > 0.001 ? 3.4 : 0;
-      room.u.strip.value = 210 * breathe * 0.3 * (1 - open * 0.8); room.u.door.value = way.intensity * open; room.u.orb.value = 0; room.u.fill.value = 0.016; door.u.fill.value = 0.075;
+      room.u.strip.value = 210 * breathe * 0.52 * (1 - open * 0.8); room.u.door.value = way.intensity * open; room.u.orb.value = 0; room.u.fill.value = 0.016; door.u.fill.value = 0.075;
       door.u.strip.value = breathe;
       Object.assign(mood, { exposure: 1.5 - open * 0.55, adapts: 1.6, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0 });
     },
-    dispose() { object.removeFromParent(); },
+    dispose() { gap.intensity = way.intensity = 0; release(object); },
   };
 }
 
@@ -36,7 +37,7 @@ export function buildLast(look: Omit<RoomLook, 'skylight' | 'lamps'>, wisp: THRE
   const room = buildRoom({ ...look, skylight: null, lamps: [wisp] }, { door: false }), object = new THREE.Group(), heart = new THREE.Vector3(0, 1.5, -4.1);
   object.name = 'last room'; object.add(room.object);
   return {
-    id: 'end', object, room, outside: null, door: null, doorAt: new THREE.Vector3(0, 0, -1e4), ground: 'wood',
+    id: 'end', object, room, outside: null, lights: [], door: null, doorAt: new THREE.Vector3(0, 0, -1e4), ground: 'wood',
     bounds: () => (x, z) => { const [a, b] = roomBounds(() => false)(x, z); return [a, Math.max(-2.7, b)]; }, height: () => 0, progress: () => 1,
     update({ journey, clock }, mood) {
       const near = Math.min(1, journey.time / 6), bright = 1 + near * 1.6;
@@ -44,6 +45,6 @@ export function buildLast(look: Omit<RoomLook, 'skylight' | 'lamps'>, wisp: THRE
       room.u.orb.value = wisp.intensity * 1.25; room.u.fill.value = 0.02;
       Object.assign(mood, { exposure: 1, adapts: 2, rain: 0, grade: 0, wisp: heart, hurry: 1, shake: 0 });
     },
-    dispose() { object.removeFromParent(); },
+    dispose() { release(object); },
   };
 }

@@ -5,10 +5,7 @@
  * the ground always matches the weather.
  */
 import * as THREE from 'three/webgpu';
-import {
-  Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, uvec3, ivec3, vec2, vec3, vec4, float, uint, int, mix, clamp, exp, sqrt, max, min, pow, dot, normalize, abs, atan, asin, sin, cos, fract, smoothstep, floor, reflect, cross, select,
-  positionViewDirection, normalView, normalWorld, cameraViewMatrix, cameraPosition, positionWorld, luminance, hash, renderGroup,
-} from 'three/tsl';
+import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, uvec3, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, max, min, pow, dot, normalize, abs, atan, asin, sin, cos, fract, smoothstep, floor, reflect, cross, select, normalWorld, cameraPosition, positionWorld, hash } from 'three/tsl';
 
 export const SKY_WIDE = 2560, SKY_TALL = 640;
 const NOISE = 96, ENV_WIDE = 96, ENV_TALL = 48, ROUGH = [0.12, 0.35, 0.65], BANDS = 4, EARTH = 6371, PI = Math.PI;

@@ -11,12 +11,12 @@ import { TUNING } from '../../core/tuning.ts';
 export function buildPortal() {
   const { width, height } = TUNING.door;
   const at = uniform(new THREE.Vector3()).setGroup(renderGroup), on = uniform(0).setGroup(renderGroup);
-  /** True where something behind the door may be seen. */
-  const through = Fn(() => {
+  /** True where something may be seen. Only what is `behind` the door has to be looked at through it. */
+  const through = (behind) => Fn(() => {
     const way = positionWorld.sub(cameraPosition), reach = at.z.sub(cameraPosition.z).div(way.z), hit = cameraPosition.add(way.mul(reach));
     const inside = abs(hit.x.sub(at.x)).lessThan(width / 2).and(hit.y.greaterThan(at.y)).and(hit.y.lessThan(at.y.add(height))).and(reach.greaterThan(0)).and(reach.lessThan(1.0005));
-    return on.lessThan(0.5).or(inside);
-  });
+    return on.mul(behind).lessThan(0.5).or(inside);
+  })();
   const cut = new THREE.MeshBasicNodeMaterial();
   Object.assign(cut, { depthFunc: THREE.AlwaysDepth, fog: false });
   cut.colorNode = vec3(0); cut.depthNode = float(1);

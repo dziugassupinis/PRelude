@@ -43,18 +43,11 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     let one = coming.get(index);
     if (!one) {
       one = BUILD[CHAPTERS[index]!.id]().then(async (place) => {
-        place.object.visible = false; scene.add(place.object); places.set(index, place);
-        await warm(place);
+        place.object.visible = false; scene.add(place.object, ...place.lights); places.set(index, place);
       });
       coming.set(index, one);
     }
     return one;
-  }
-  /** Builds everything a place needs on the graphics card before it is seen, a piece at a time. */
-  async function warm(place: Place): Promise<void> {
-    const parts: THREE.Mesh[] = [];
-    place.object.traverse((one) => { if ((one as THREE.Mesh).isMesh) parts.push(one as THREE.Mesh); });
-    for (const part of parts) await renderer.compileAsync(part, camera, scene).catch(() => undefined);
   }
 
   let sharpness = options.sharpest, scale = 1, exposure = 1.2, clock = 0, sway = 0, bob = 0, breathing = 0, shutting = 0, lift = 0;
@@ -68,7 +61,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     canvas: renderer.domElement,
     fetchPlace, bounds: (journey: Journey): Bounds => current(journey).bounds(journey),
     pace: 1,
-    isReady: (index: number) => places.has(index) && coming.has(index) && done.has(index),
+    isReady: (index: number) => places.has(index),
     ground(journey: Journey, body: Body): string { const { ground } = current(journey); return typeof ground === 'function' ? ground(body.x, body.z) : ground; },
     situation(journey: Journey, body: Body): Situation {
       const place = current(journey), dx = place.doorAt.x - body.x, dz = place.doorAt.z - body.z, away = Math.hypot(dx, dz), aheadX = -Math.sin(body.yaw), aheadZ = -Math.cos(body.yaw);
@@ -78,14 +71,13 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     step(journey: Journey, body: Body): void { current(journey).step?.(body, Math.floor(body.stride) % 2 === 0); },
     /** The player stepped into the next world. The body's place is now counted from the new threshold. */
     react(event: JourneyEvent, journey: Journey, body: Body): void {
-      if (event.type === 'opening') { const next = places.get(journey.index + 1)!, now = current(journey); settle(journey.index + 1); next.object.visible = true; if (next.outside) next.outside.visible = false; next.room.layer(11); portal.set(p.copy(origins[journey.index]!).add(now.doorAt).clone()); const home = origins[journey.index + 1]!; wisp.jump(home.x, home.y + 1.45, home.z - 3.9); }
+      if (event.type === 'opening') { const next = places.get(journey.index + 1)!, now = current(journey); settle(journey.index + 1); next.object.visible = true; if (next.outside) next.outside.visible = false; next.room.layer(11); next.room.u.behind.value = 1; portal.set(p.copy(origins[journey.index]!).add(now.doorAt).clone()); const home = origins[journey.index + 1]!; wisp.jump(home.x, home.y + 1.45, home.z - 3.9); }
       if (event.type === 'crossed') {
         const last = places.get(journey.index - 1)!, now = current(journey);
         body.x -= last.doorAt.x; body.z -= last.doorAt.z; lift = 0;
-        portal.set(null); now.room.layer(0); now.room.slabs.backOpen.visible = true; now.room.slabs.backShut.visible = false; before.push(last); shutting = 1;
-        void api.fetchPlace(journey.index + 1);
+        portal.set(null); now.room.layer(0); now.room.u.behind.value = 0; now.room.slabs.backOpen.visible = true; now.room.slabs.backShut.visible = false; before.push(last); shutting = 1;
       }
-      if (event.type === 'sealed') { const { slabs } = current(journey).room; slabs.backOpen.visible = false; slabs.backShut.visible = true; for (const one of before.splice(0)) { one.object.visible = false; setTimeout(() => one.dispose(), 400); } }
+      if (event.type === 'sealed') { const { slabs } = current(journey).room; slabs.backOpen.visible = false; slabs.backShut.visible = true; for (const one of before.splice(0)) { one.object.visible = false; setTimeout(() => one.dispose(), 1500); } }
       if (event.type === 'summoned') current(journey).summon?.(body);
       if (event.type === 'unfolding') { const { outside } = current(journey); if (outside) outside.visible = true; }
     },
@@ -128,6 +120,23 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     },
     /** Where the sun is in the picture, for its rays. */
     rays(direction: THREE.Vector3, power: number): void { v.copy(direction).multiplyScalar(4000).add(camera.position).project(camera); (lens.u.sunAt.value as THREE.Vector2).set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5); camera.getWorldDirection(ahead); lens.u.rays.value = ahead.dot(direction) > 0.2 ? power * Math.max(0, 1 - Math.max(Math.abs(v.x), Math.abs(v.y)) / 2.4) : 0; },
+    /**
+     * Builds every world and draws all of it once, behind the spinner. What the graphics card has to
+     * build later would stop the walk for a moment. `scripts/smooth.ts` lists anything that slipped through.
+     */
+    async prepare(journey: Journey, body: Body): Promise<void> {
+      await Promise.all(CHAPTERS.map((_, index) => fetchPlace(index)));
+      for (let index = 0; index < CHAPTERS.length; index++) settle(index);
+      const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
+      const showAll = () => scene.traverse((one) => { if (!one.visible) { hidden.push(one); one.visible = true; } if (one.frustumCulled) { culled.push(one); one.frustumCulled = false; } });
+      const now: Moment = { dt: 1 / 60, clock, journey, body, camera, origin: origins[0]!, calm: options.calm };
+      for (const place of places.values()) { place.prepare?.(renderer, now); await breath(); }
+      showAll();
+      await lens.picture.compileAsync(renderer); await breath();
+      for (let i = 0; i < 2; i++) { showAll(); lens.pipeline.render(); await breath(); }
+      await (renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone();
+      for (const one of hidden) one.visible = false; for (const one of culled) one.frustumCulled = true;
+    },
     /** After a jump: the places before are gone, and the light is where it belongs. */
     jumped(journey: Journey): void { for (let i = 1; i <= journey.index; i++) settle(i); before.length = 0; portal.set(null); const at = origins[journey.index]!; wisp.jump(at.x, at.y + 1.5, at.z - 4.1); },
     render(): void { lens.pipeline.render(); },
@@ -136,9 +145,5 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     get exposure(): number { return exposure; }, set exposure(value: number) { exposure = value; },
     soften(): void { if (scale > 0.55) api.scale = Math.max(0.55, scale - 0.09); else { sharpness = Math.max(0.8, sharpness * 0.85); resize(); } },
   };
-  const done = new Set<number>(), { fetchPlace: fetchIt } = api;
-  api.fetchPlace = async (index) => { await fetchIt(index); if (index < CHAPTERS.length) done.add(index); };
-  await api.fetchPlace(0);
-  settle(0);
   return api;
 }

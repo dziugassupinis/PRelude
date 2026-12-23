@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** One small, plain room. Every wall is its own slab, so it can come apart in a different way in every world. */
 import * as THREE from 'three/webgpu';
-import { attribute, texture, uniform, uv, vec2, vec3, float, normalMap, lights, positionWorld, positionLocal, mix, smoothstep, hash, floor, fract } from 'three/tsl';
+import { attribute, texture, uniform, uv, vec2, vec3, float, normalMap, lights, positionLocal, mix, smoothstep, luminance } from 'three/tsl';
 import { TUNING } from '../../core/tuning.ts';
 import type { Bounce } from './bounce.ts';
 import type { Surface } from './load.ts';
@@ -38,11 +38,11 @@ function panels(list: Panel[], origin: V, u: V, v: V, normal: V, bounce: Bounce)
 
 export interface RoomLook { readonly walls: Surface; readonly floor: Surface; readonly bounce: Bounce; readonly portal: Portal; readonly skylight: Skylight | null; readonly lamps: THREE.Light[] }
 export function buildRoom(look: RoomLook, options: { door: boolean }) {
-  const object = new THREE.Group(), u = { strip: uniform(0), door: uniform(0), orb: uniform(0), fill: uniform(0.004), open: uniform(0), glow: uniform(GLOW.clone()) };
+  const object = new THREE.Group(), u = { strip: uniform(0), door: uniform(0), orb: uniform(0), fill: uniform(0.004), open: uniform(0), glow: uniform(GLOW.clone()), /** 1 while it is seen through a door. */ behind: uniform(0) };
   const received = attribute('bounceStrip', 'vec3').mul(u.strip).add(attribute('bounceDoor', 'vec3').mul(u.door)).add(attribute('bounceOrb', 'vec3').mul(u.orb)).mul(u.glow).add(vec3(0.62, 0.78, 1).mul(u.fill));
 
-  function skin(surface: Surface, metres: number, tint: THREE.Node, rough: [number, number], bump: number): THREE.MeshStandardNodeMaterial {
-    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), arh = texture(surface.arh, at), albedo = texture(surface.colour, at).rgb.mul(tint);
+  function skin(surface: Surface, metres: number, tint: THREE.Node, rough: [number, number], bump: number, colourful = 1): THREE.MeshStandardNodeMaterial {
+    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), arh = texture(surface.arh, at), scan = texture(surface.colour, at).rgb, albedo = mix(vec3(luminance(scan)), scan, colourful).mul(tint);
     material.colorNode = albedo;
     material.roughnessNode = mix(float(rough[0]), float(rough[1]), arh.g);
     material.normalNode = normalMap(texture(surface.normal, at), vec2(bump));
@@ -50,15 +50,15 @@ export function buildRoom(look: RoomLook, options: { door: boolean }) {
     const sky = look.skylight ? look.skylight.glow({ albedo, roughness: material.roughnessNode, ao: arh.r }).mul(u.open) : vec3(0);
     material.emissiveNode = albedo.mul(arh.r).mul(received).add(sky);
     material.lightsNode = lights(look.lamps);
-    material.maskNode = look.portal.through();
+    material.maskNode = look.portal.through(u.behind);
     material.envNode = vec3(0); material.fog = false;
     return material;
   }
   // Paler where hands and furniture never touched, a little dirtier towards the floor.
   const tired = smoothstep(0, 0.7, positionLocal.y).mul(0.13).add(0.87), plaster = skin(look.walls, 2.4, vec3(1.02, 0.985, 0.93).mul(tired), [0.62, 0.95], 0.9), ceiling = skin(look.walls, 3.1, vec3(1, 0.98, 0.94), [0.8, 1], 0.6);
-  const boards = skin(look.floor, 2, vec3(0.98, 0.86, 0.76), [0.2, 0.66], 1);
+  const boards = skin(look.floor, 2, vec3(1.0, 0.93, 0.86), [0.2, 0.66], 1, 0.46);
   const raw = new THREE.MeshStandardNodeMaterial();
-  raw.colorNode = texture(look.walls.colour, positionLocal.xy.add(positionLocal.zz).div(2)).rgb.mul(vec3(0.62, 0.57, 0.5)); raw.roughnessNode = float(0.95); raw.lightsNode = lights(look.lamps); raw.envNode = vec3(0); raw.fog = false; raw.maskNode = look.portal.through();
+  raw.colorNode = texture(look.walls.colour, positionLocal.xy.add(positionLocal.zz).div(2)).rgb.mul(vec3(0.62, 0.57, 0.5)); raw.roughnessNode = float(0.95); raw.lightsNode = lights(look.lamps); raw.envNode = vec3(0); raw.fog = false; raw.maskNode = look.portal.through(u.behind);
   if (look.skylight) raw.emissiveNode = look.skylight.glow({ albedo: raw.colorNode, roughness: float(0.95), ao: float(1) }).mul(u.open);
 
   /** A slab turns around the edge it stands on. */
@@ -83,7 +83,7 @@ export function buildRoom(look: RoomLook, options: { door: boolean }) {
 
   // A plain skirting board hides the seam, as in any real room. Its light is worked out like the walls'.
   const skirting = new THREE.MeshStandardNodeMaterial(), paint = vec3(0.6, 0.56, 0.49), tall = 0.13, thin = 0.018;
-  skirting.colorNode = paint; skirting.roughnessNode = float(0.42); skirting.lightsNode = lights(look.lamps); skirting.envNode = vec3(0); skirting.fog = false; skirting.maskNode = look.portal.through();
+  skirting.colorNode = paint; skirting.roughnessNode = float(0.42); skirting.lightsNode = lights(look.lamps); skirting.envNode = vec3(0); skirting.fog = false; skirting.maskNode = look.portal.through(u.behind);
   skirting.emissiveNode = paint.mul(received.mul(0.8)).add(look.skylight ? look.skylight.glow({ albedo: paint, roughness: float(0.42), ao: float(0.8) }).mul(u.open) : vec3(0));
   const board = (to: THREE.Group, o: V, along: V, n: V, w: number) => {
     const at: V = [o[0] + n[0] * thin, o[1], o[2] + n[2] * thin], shift = (geometry: THREE.BufferGeometry) => geometry.translate(-to.position.x, -to.position.y, -to.position.z);

@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What the sea looks like: clear at the shore, deep blue-green outside, foam where waves break, and the wall of water at the end. */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, cos, abs, attribute, cross, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, floor, refract, mrt } from 'three/tsl';
+import { Fn, uniform, texture, vec2, vec3, vec4, float, mix, smoothstep, clamp, max, min, normalize, dot, exp, pow, reflect, positionLocal, positionWorld, cameraPosition, varyingProperty, length, sin, abs, attribute, fract, uv, hash, instanceIndex, positionGeometry, cameraViewMatrix, cameraProjectionMatrix, varying, refract } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import { glowing } from '../glowing.ts';
@@ -83,7 +83,7 @@ export function buildSea(air: Air, waves: Waves, floorLook: Surface) {
     const high = here.y.sub(u.sea).div(HEIGHT).toConst(), crest = smoothstep(0.7, 0.98, high.div(max(w.rise, 0.05))).toConst();
     // Water climbs the face, so its foam is drawn out into long stripes.
     const warp = noise(vec3(x.mul(0.0031), along.mul(0.6), 0.15)).rg.sub(0.5).toConst(), stripes = noise(vec3(x.mul(0.0083).add(warp.x), along.mul(0.8).sub(u.clock.mul(0.05)), 0.4)).toConst(), fine = noise(vec3(x.mul(0.043).add(warp.y.mul(2)), along.mul(3.1).sub(u.clock.mul(0.12)), 0.8)).toConst(), lacy = noise(vec3(x.mul(0.127), along.mul(9).sub(u.clock.mul(0.2)), 0.35)).toConst(), veins = smoothstep(0.52, 0.8, stripes.g.mul(0.45).add(fine.g.mul(0.35)).add(lacy.g.mul(0.3))).toConst();
-    const spill = smoothstep(0.36, 0.62, crest.mul(0.85).add(fine.g.mul(0.22)).add(lacy.b.mul(0.22)).add(stripes.g.mul(0.12)).sub(0.34)).toConst(), root = smoothstep(0.16, 0.02, high.div(max(w.rise, 0.05))).mul(0.75).toConst(), foam = clamp(veins.mul(0.42).add(spill).add(root.mul(fine.g.add(0.25))), 0, 1).toConst();
+    const torn = noise(vec3(x.mul(0.031), here.y.mul(0.036).add(u.clock.mul(0.045)), 0.62)).toConst(), curd = noise(vec3(x.mul(0.11), here.y.mul(0.13).add(u.clock.mul(0.09)), 0.21)).toConst(), spill = smoothstep(0.34, 0.6, crest.mul(0.95).add(torn.g.mul(0.42)).add(curd.b.mul(0.24)).sub(0.56)).toConst(), root = smoothstep(0.16, 0.02, high.div(max(w.rise, 0.05))).mul(0.75).toConst(), foam = clamp(veins.mul(0.42).add(spill).add(root.mul(fine.g.add(0.25))), 0, 1).toConst();
     const colour = water(positionWorld, n, float(60), foam, crest.mul(1.5).add(smoothstep(0.35, 0.8, high.div(max(w.rise, 0.05))).mul(0.55))).toConst(), v2 = air.veil(positionWorld).toConst();
     return vec4(mix(colour, v2.rgb, v2.a.mul(0.6)), 1);
   })();
@@ -93,7 +93,7 @@ export function buildSea(air: Air, waves: Waves, floorLook: Surface) {
   // Spray torn off the crest by the wind.
   const SPRAY = 900, r = (n: number) => hash(instanceIndex.add(n * 991)), age = fract(u.clock.mul(r(1).mul(0.12).add(0.12)).add(r(2))), sx = r(3).sub(0.5).mul(620), tall = w.rise.mul(HEIGHT).mul(uneven(sx));
   const from = vec3(sx.add(age.mul(r(4).sub(0.5)).mul(16)), u.sea.add(tall.mul(0.97)).add(sin(age.mul(Math.PI)).mul(r(5).mul(9).add(2))).sub(age.mul(age).mul(13)), w.at.add(tall.mul(0.12)).sub(age.mul(r(6).mul(26).sub(5)))).add(u.origin), centre = cameraViewMatrix.mul(vec4(from, 1)), size = r(7).mul(5).add(2.4).mul(age.mul(1.6).add(0.5));
-  const mist = glowing(cameraProjectionMatrix.mul(vec4(centre.xy.add(positionGeometry.xy.mul(size)), centre.z, 1)), Fn(() => { const d = length(uv().sub(0.5)).mul(2), puff = smoothstep(1, 0, d.add(noise(vec3(uv().mul(0.5).add(varying(r(8))), 0.1)).g.mul(0.6)).sub(0.18)); return vec4(skylight.ambient(vec3(0, 1, 0)).mul(0.85), 1).mul(puff.mul(varying(sin(age.mul(Math.PI)))).mul(0.2).mul(w.rise)); })(), { blending: THREE.NormalBlending, premultipliedAlpha: true });
+  const mist = glowing(cameraProjectionMatrix.mul(vec4(centre.xy.add(positionGeometry.xy.mul(size)), centre.z, 1)), Fn(() => { const d = length(uv().sub(0.5)).mul(2), puff = smoothstep(1, 0, d.add(noise(vec3(uv().mul(0.5).add(varying(r(8))), 0.1)).g.mul(0.6)).sub(0.18)); return vec4(skylight.ambient(vec3(0, 1, 0)).mul(0.85), 1).mul(puff.mul(varying(sin(age.mul(Math.PI)))).mul(0.42).mul(w.rise)); })(), { blending: THREE.NormalBlending, premultipliedAlpha: true });
   const spray = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mist); spray.count = SPRAY; spray.frustumCulled = false; spray.renderOrder = 5; spray.visible = false; object.add(spray);
 
   return {

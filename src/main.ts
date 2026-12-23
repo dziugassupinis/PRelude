@@ -16,7 +16,7 @@ const FRAME = 1000 / 60;
 async function play(): Promise<void> {
   const { buildStage } = await import('./adapters/world/stage.ts');
   const world: Stage = await buildStage(document.getElementById('view')!, { calm, sharpest: Number(asked.get('sharp') ?? 1.5), onLost: () => location.reload() });
-  const visit = new Visit(invitation, world), { journey, body } = visit, held = new Set<string>(), steady = new Steady(), bot = asked.has('auto');
+  const visit = new Visit(invitation, world), { journey, body } = visit, held = new Set<string>(), steady = new Steady(); let bot = asked.has('auto');
   const axis = (more: string[], less: string[]) => Number(more.some((key) => held.has(key))) - Number(less.some((key) => held.has(key)));
   let last = performance.now(), due = last, frames = 0, counted = last;
 
@@ -51,14 +51,15 @@ async function play(): Promise<void> {
     if (now < due - 3) return;
     due = Math.max(due + FRAME, now - FRAME);
     const real = (now - last) / 1000; last = now;
-    if (!paused) { advance(Math.min(real, 0.05)); world.render(); }
+    if (!paused) advance(Math.min(real, 0.05));
+    world.render();
     screen.reach(journey.canOpen(world.situation(journey, body)));
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
   let paused = false;
-  Object.assign(window, { game: { visit, world, screen, advance, begin, hold: (on: boolean) => { paused = on; }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
-    const index = CHAPTERS.findIndex(({ id }) => id === chapter); for (let i = 0; i <= index; i++) await world.fetchPlace(i);
+  Object.assign(window, { game: { visit, world, screen, advance, begin, hold: (on: boolean) => { paused = on; }, bot: (on: boolean) => { bot = on; }, /** Moves the walk ahead without drawing it. */ /** Straight to a moment of a world. */ async jump(chapter: string, story: number, z?: number, yaw = 0, pitch = 0) {
+    const index = CHAPTERS.findIndex(({ id }) => id === chapter); await Promise.resolve();
     visit.start(); screen.title('gone'); screen.hint(false);
     for (const [i, place] of world.places) if (i < index) { place.object.visible = false; if (!world.origins[i]) world.origins[i] = world.origins[i - 1]!.clone(); }
     Object.assign(journey, { index, phase: 'inside', sealed: true, door: 0, opening: false, asked: false, time: 0, since: 0, story: 0, summoned: false });
@@ -66,11 +67,10 @@ async function play(): Promise<void> {
     if (story > 0) { react([{ type: 'unfolding', chapter: CHAPTERS[index]!.id }]); Object.assign(journey, { phase: 'outside', since: 20, story }); }
     for (let i = 0; i < 90; i++) { world.update(1 / 30, journey, body); } world.exposure = world.mood.exposure;
   }, forward(seconds: number, until?: () => boolean) { for (let t = 0; t < seconds && !until?.(); t += 1 / 30) advance(1 / 30); } } });
-  advance(1 / 60); world.render();
+  await world.prepare(journey, body);
+  advance(1 / 60); world.render(); last = due = performance.now();
   screen.ready(); requestAnimationFrame(frame);
-  setTimeout(() => { screen.title('on'); }, 900); setTimeout(() => { screen.hint(visit.stage === 'title'); }, 2300);
-  for (let next = 1; next < Math.min(2, CHAPTERS.length); next++) await world.fetchPlace(next);
-  document.body.dataset.next = '';
+  setTimeout(() => { if (visit.stage === 'title') screen.title('on'); }, 900); setTimeout(() => { screen.hint(visit.stage === 'title'); }, 2300);
   if (bot) begin();
 }
 

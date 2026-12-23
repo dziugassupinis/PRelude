@@ -12,6 +12,8 @@ export interface Mood { /** How far the camera opens up. */ exposure: number; /*
 export interface Place {
   readonly id: ChapterId;
   readonly object: THREE.Group; readonly room: Room; readonly outside: THREE.Group | null;
+  /** Its lamps stay on stage all the time, dark when not needed. A different number of lamps would make the graphics card build everything again. */
+  readonly lights: readonly THREE.Object3D[];
   readonly door: Door | null; readonly doorAt: THREE.Vector3;
   bounds(journey: Journey): Bounds;
   height(x: number, z: number): number;
@@ -22,5 +24,5 @@ export interface Place {
   /** A foot came down. */ step?(body: Body, left: boolean): void;
   /** Brings the door to someone who lingers. */ summon?(body: Body): void;
   /** The sun, for its rays in the lens. */ sun?(): { direction: THREE.Vector3; power: number };
-  dispose(): void;
+  /** The player is gone for good: lamps out, memory back. */ dispose(): void;
 }
