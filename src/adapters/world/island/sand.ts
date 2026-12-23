@@ -45,6 +45,6 @@ export function buildSand(air: Air, shore: Shore, shape: Shape, look: SandLook) 
   air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) }, { /* Wet sand mirrors too dully for anyone to tell, and searching there would cost half a millisecond. */ wet: pool.mul(smoothstep(-0.02, 0.05, high.sub(u.sea))).mul(smoothstep(0.03, 0.01, live.y.mul(known))) });
   const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.name = 'sand';
 
-  const prints = buildPrints(air.settle, { colour: mix(vec3(0.2, 0.155, 0.11), vec3(0.05, 0.045, 0.04), soaked), dent: 0.62, edge: 0.14 });
+  const prints = buildPrints(air.settle, { albedo, normal, roughness, ao: mix(wide.arh.r, stone.arh.r, stones) }, { depth: 0.028, rim: 0.01, crumbs: 0.016, /* The sand below is wetter. */ inside: mix(vec3(0.55, 0.5, 0.46), vec3(0.8), soaked), lamp: air.skylight.u.sun, noise, shows: pool.oneMinus().mul(stones.oneMinus()) });
   return { object: new THREE.Group().add(mesh, prints.object), press: prints.press };
 }

@@ -57,6 +57,11 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   Learned: the streaks of the old one came from the steady camera, which didn't know that the cloud moves. Every surface on the mountain now tells it how the cloud in front of it moves (`drifts`, `moves()`).
   A sharp lookup and a push for small whirls make noise from box to box; slices through the boxes show it at once, the picture doesn't. Bursts have to travel almost as fast as the front, or they are gone before they grow.
   Along the edge where the cloud rises from behind the ground, a fine row of points stays for a second: there the camera has nothing to remember.
+- [x] **7. Snow: footprints yes, snakes no.** `prints.ts` is new and serves snow, sand and moon dust: the look goes down into a real dent with steep walls, a crumbled rim and the tread of a boot, and the lamp casts shadows in it.
+  A print is made of the ground around it, so wet sand stays wet. There are none in puddles, on stones or on bare rock. In the storm the wind fills them within twenty seconds (`fill()`), the avalanche at once.
+  Costs up to 0.15 ms, for someone who looks down at them (`tracks` and `trail`, new in `cost.ts`). Too little for a smaller size.
+  **Left out: snakes of snow over the ground.** Three versions, none clearly better than the straight streaks that were there. Lines along the edges of noise close into rings, like soap on water. Soft ribbons were paler than the old streaks.
+  The old streaks with bends in them kink into zigzags, like marbled paper. The old ones run straight with the flakes, and that looks more like wind.
 
 ## How much room there is
 

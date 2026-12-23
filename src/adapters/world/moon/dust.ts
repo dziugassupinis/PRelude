@@ -7,7 +7,7 @@ import { TUNING } from '../../../core/tuning.ts';
 import { MOON, groundAt, pathX } from '../../../core/moon.ts';
 import { chance } from '../../time/luck.ts';
 import { shaded, shapeOf } from '../ground/heights.ts';
-import type { Shape } from '../ground/shape.ts';
+import { LIGHT, type Shape } from '../ground/shape.ts';
 import type { Surface } from '../load.ts';
 import { buildPrints } from '../prints.ts';
 import type { MoonAir } from './air.ts';
@@ -23,7 +23,7 @@ export function buildDust(air: MoonAir, shape: Shape, look: { readonly wide: Sur
   const material = new THREE.MeshStandardNodeMaterial(); material.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
   settle(material, { albedo, roughness: float(0.96), ao }, { shade: shaded(), extra: albedo.mul(ao).mul(air.creatures(normal)) });
   const ground = new THREE.Mesh(shapeOf(shape), material); ground.receiveShadow = true; ground.castShadow = true; ground.frustumCulled = false; ground.name = 'moon dust';
-  const prints = buildPrints(settle, { colour: vec3(0.055, 0.054, 0.053), rim: vec3(0.3, 0.29, 0.28), dent: 0.7, edge: 0.32, rough: 0.95 });
+  const prints = buildPrints(settle, { albedo, normal, roughness: float(0.96), ao, options: { extra: albedo.mul(ao).mul(air.creatures(normal)) } }, { depth: 0.035, rim: 0.012, crumbs: 0.018, inside: vec3(0.72), lamp: vec3(...LIGHT.moon), noise });
 
   // --- stones: a few large ones, very many small ones, each with a long shadow ---
   const STONES = 1500, stones = rocks.map((rock) => { const mesh = new THREE.InstancedMesh(rock.geometry, rock.look(0.8), STONES / rocks.length); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'stones'; return mesh; });

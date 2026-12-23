@@ -44,8 +44,8 @@ export function buildSnow(air: MountainAir, shape: Shape, later: Shape, ring: Ri
   })();
   const peaks = new THREE.Mesh(shapeOf(ring), far); peaks.frustumCulled = false; peaks.name = 'peaks';
 
-  const prints = buildPrints(settle, { colour: vec3(0.3, 0.38, 0.52), rim: vec3(0.86, 0.9, 0.96), dent: 0.8, edge: 0.3, rough: 0.8 });
-  return { object: new THREE.Group().add(ground, ridge, peaks, prints.object), /** Before the avalanche and after it. */ turn(night: boolean): void { ground.visible = !night; ridge.visible = peaks.visible = night; }, press: prints.press };
+  const prints = buildPrints(settle, { albedo, normal, roughness: float(0.62), ao: wide.arh.r.sub(0.55).mul(1.6).add(0.8).clamp(0, 1), options: { extra: vec3(u.upper).mul(streak).mul(0.34) } }, { depth: 0.085, rim: 0.02, crumbs: 0.03, inside: vec3(0.8, 0.89, 1), lamp: vec3(...LIGHT.mountain), noise, shows: bare.oneMinus() });
+  return { object: new THREE.Group().add(ground, ridge, peaks, prints.object), /** Before the avalanche and after it. */ turn(night: boolean): void { ground.visible = !night; ridge.visible = peaks.visible = night; }, press: prints.press, /** The wind blows snow into the footprints. */ fill: prints.fill };
 }
 
 /** The sky behind it all: thick air at first, the whole night later. */
