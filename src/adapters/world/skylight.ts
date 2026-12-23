@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, max, min, pow, dot, normalize, abs, atan, asin, sin, cos, fract, smoothstep, cross, select, normalWorld, hash } from 'three/tsl';
+import { scatter } from './grain.ts';
 import type { Lumps } from './lumps.ts';
 import { shine } from './shine.ts';
 
@@ -69,7 +70,7 @@ export function buildSkylight(noise: Lumps) {
       If(here.greaterThan(0.002), () => {
         const deep = float(0).toVar();
         Loop(5, ({ i: j }) => { const s = pow(float(j).add(0.6), 1.7).mul(0.085).toConst(); deep.addAssign(thickness(p.add(u.sun.mul(s)), high.add(u.sun.y.mul(s)), float(0)).mul(float(j).mul(0.09).add(0.07))); });
-        const h = clamp(high.sub(low).div(top.sub(low)), 0, 1), lit = exp(deep.negate()).add(exp(deep.mul(-0.22)).mul(0.32)).add(exp(deep.mul(-0.06)).mul(0.07)), powder = exp(here.mul(-1.6)).oneMinus().mul(0.75).add(0.25);
+        const h = clamp(high.sub(low).div(top.sub(low)), 0, 1), lit = exp(deep.negate()).add(exp(deep.mul(-0.22)).mul(0.24)).add(exp(deep.mul(-0.06)).mul(0.07)), powder = exp(here.mul(-1.6)).oneMinus().mul(0.75).add(0.25);
         const light = sun.mul(lit).mul(phase).mul(powder).mul(4.4).add(mix(below, above, h)).toConst(), pass = exp(here.mul(size).mul(-1.25)).toConst(), took = left.mul(pass.oneMinus()).toConst();
         glow.addAssign(light.mul(took)); far.addAssign(t.mul(took)); weight.addAssign(took); left.mulAssign(pass);
       });
@@ -77,7 +78,7 @@ export function buildSkylight(noise: Lumps) {
     });
     const away = far.div(max(weight, 0.0001)).toConst(), veil = exp(away.mul(mix(float(-0.022), float(-0.05), u.storm))).toConst(), haze = behind.mul(mix(float(1), float(0.14), u.storm)).add(vec3(0.1, 0.14, 0.165).mul(u.storm)).toConst();
     // Close to the sun a cloud would burn out into a white patch. Film keeps its shape there, so this does too.
-    const shown = glow.div(max(glow.r, max(glow.g, glow.b)).mul(0.36).mul(u.storm.oneMinus()).add(1)).toConst();
+    const shown = glow.div(max(glow.r, max(glow.g, glow.b)).mul(0.42).mul(u.storm.oneMinus()).add(1)).toConst();
     const cloud = shown.mul(veil).add(haze.mul(weight).mul(veil.oneMinus())).toConst();
     return vec4(behind.mul(mix(float(1), float(0.12), u.storm)).mul(left).add(cloud), weight.mul(veil));
   });
@@ -115,7 +116,7 @@ export function buildSkylight(noise: Lumps) {
   let count = 0, ready = false;
   const api = {
     u, map, noise: noise.box,
-    /** The sky itself, without the sun's disc. */ colour: lit,
+    /** The sky itself, without the sun's disc. */ colour: lit, /** The same for the eye. The picture is painted in turns, and moving the place a little each time hides that. */ seen: (dir) => { const at = scatter(u.clock).mul(vec2(1.6 / SKY_WIDE * 2 * PI, 0.003)), way = (sign) => lit(normalize(dir.add(vec3(dir.z.negate().mul(at.x), at.y, dir.x.mul(at.x)).mul(sign)).max(vec3(-1, 0.0005, -1)))); return way(1).add(way(-1)).mul(0.5); },
     /** The sun's disc, dimmed by whatever cloud is in front of it. It is so bright that thin spots would let it through in the worst storm, so the storm puts it out. */
     disc: Fn(([dir]) => { const c = dot(dir, u.sun), clear = pow(texture(map, skyAt(dir), 0).a.oneMinus().clamp(0, 1), 3); return sunlight(float(0), u.sun.y).mul(u.power).mul(smoothstep(0.99985, 0.99992, c).mul(60).add(pow(max(c, 0), 2600).mul(0.7))).mul(clear).mul(pow(smoothstep(0.35, 0.9, u.storm).oneMinus(), 2)); }),
     /** Colour of the sunlight that reaches the ground. */ sunColour: () => sunlight(float(0), u.sun.y).mul(u.power),
@@ -125,7 +126,7 @@ export function buildSkylight(noise: Lumps) {
     update(renderer: THREE.WebGPURenderer, dt: number, wind: number, all = false): void {
       if (!ready) { ready = true; all = true; }
       u.clock.value += dt; u.drift.value.x -= dt * wind * 0.0016; u.drift.value.y += dt * wind * 0.0042;
-      u.blend.value = all ? 1 : 0.42;
+      u.blend.value = all ? 1 : 0.2 + 0.22 * Math.min(1, (u.storm.value as number) * 3);
       for (let i = 0; i < (all ? 16 : 1); i++) { count += 1; u.frame.value = ORDER[count % 16]; renderer.compute(paint); }
       if (all || count % 2 === 0) renderer.compute(blur);
     },

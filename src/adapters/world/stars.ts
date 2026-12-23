@@ -10,8 +10,8 @@ export function buildStars(noise: Lumps) {
     const at = select(a.x.equal(big), dir.yz, select(a.y.equal(big), dir.xz, dir.xy)).div(big).toConst(), p = at.mul(cells).toConst(), cell = floor(p).toConst(), id = cell.x.add(cell.y.mul(613)).add(float(side).mul(40009)).add(200000).toConst();
     const r = vec3(hash(id), hash(id.add(77003)), hash(id.add(150011))).toConst(), centre = r.xy.mul(0.7).add(0.15), far = length(fract(p).sub(centre)).div(cells).toConst(), power = hash(id.add(230017)).toConst();
     // A star is about one and a half points of the screen wide. Anything smaller would flicker.
-    const spot = smoothstep(0.00125, 0.0002, far), warm = hash(id.add(310019)), tint = mix(vec3(0.72, 0.83, 1), vec3(1, 0.86, 0.68), warm.mul(warm)).toConst();
-    return tint.mul(spot).mul(smoothstep(share.oneMinus(), 1, r.z)).mul(power.pow(9).mul(7).add(power.mul(power).mul(0.3)).add(0.05));
+    const spot = smoothstep(mix(float(0.00095), float(0.00165), power.pow(8)), 0.0002, far), warm = hash(id.add(310019)), tint = mix(vec3(0.72, 0.83, 1), vec3(1, 0.86, 0.68), warm.mul(warm)).toConst();
+    return tint.mul(spot).mul(smoothstep(share.oneMinus(), 1, r.z)).mul(power.pow(26).mul(14).add(power.pow(7).mul(0.6)).add(0.012));
   });
   const POLE = vec3(0.62, 0.52, 0.59).normalize();
   return Fn(([dir]) => {

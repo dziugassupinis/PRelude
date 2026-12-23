@@ -17,6 +17,7 @@ import { GLOWS, buildMoonAir } from './air.ts';
 import { buildDust } from './dust.ts';
 import { buildJellies } from './jellies.ts';
 import { buildLoose } from './loose.ts';
+import { buildRocks } from './rocks.ts';
 import { buildDeepSky } from './sky.ts';
 import { buildSquids } from './squids.ts';
 
@@ -30,11 +31,11 @@ const ADRIFT = {
 const FREE = 4.8;
 
 export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, breath, lumps }: Loan): Promise<Place> {
-  const wide = surfaceLater('moon/moon_03', [128, 126, 122, 255]), near = surfaceLater('moon/moon_dusted_05', [128, 126, 122, 255]);
-  const [shape, boulder] = await Promise.all([workOut('moon'), model('island/coast_rocks_05')]);
+  const wide = surfaceLater('moon/moon_03', [128, 126, 122, 255]), near = surfaceLater('moon/moon_dusted_05', [128, 126, 122, 255]), pits = surfaceLater('moon/moon_meteor_01', [128, 126, 122, 255]);
+  const [shape, boulder, ...scans] = await Promise.all([workOut('moon'), model('island/coast_rocks_05'), model('moon/moon_rock_03'), model('moon/moon_rock_05'), model('moon/moon_rock_07')]);
   await breath();
   const air = buildMoonAir(lumps, shape, wisp), sky = buildDeepSky(lumps); await breath();
-  const dust = buildDust(air, shape, { wide, near }), loose = buildLoose(air, dust.stone); await breath();
+  const rocks = buildRocks(air, scans), dust = buildDust(air, shape, { wide, near, pits }, rocks), loose = buildLoose(air, rocks); await breath();
   const squids = buildSquids(air), jellies = buildJellies(air); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight: air.sky, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight: air.sky }, { alone: true });
 
@@ -96,6 +97,6 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
     near(body) { const which = reachable(body, surfaceAt(body.x, body.z) + TUNING.walk.eye, jellies.all.map(({ now }) => now)); return which === null ? null : { what: 'friend', which }; },
     touched(which) { jellies.touch(which); },
     summon(body) { const z = Math.max(MOON.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
-    dispose() { air.sun.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [wide, near].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },
+    dispose() { air.sun.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [wide, near, pits].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },
   };
 }

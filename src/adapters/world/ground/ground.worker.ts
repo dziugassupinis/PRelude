@@ -26,10 +26,10 @@ function land(id: LandId, after: boolean): void {
   const index = weave(across, along); postMessage({ map, position, normal, index, shade }, { transfer: [map.buffer, position.buffer, normal.buffer, index.buffer, shade.buffer] });
 }
 
-/** Sharp ridges that branch: folded noise, where each finer layer only shows on the ridges of the one before. */
-function crests(ax: number, az: number): number { const x = ax + 0.55 * noise(ax * 1.3 + 7, az * 1.3) + 0.16 * noise(ax * 4.1, az * 4.1 + 3), z = az + 0.55 * noise(ax * 1.3, az * 1.3 + 13) + 0.16 * noise(ax * 4.1 + 9, az * 4.1); let sum = 0, size = 0.5, weight = 1, scale = 1; for (let i = 0; i < 6; i++) { const n = (1.09 - Math.sqrt(noise(x * scale + i * 11.7, z * scale - i * 5.3) ** 2 + 0.008)) ** 2 * weight; weight = Math.min(1, n * 1.9); sum += n * size; size *= 0.5; scale *= 2.07; } return sum; }
+/** Sharp ridges that branch: folded noise, where each finer layer only shows on the ridges of the one before. The finest are rounder, because the grid would cut them into teeth. */
+function crests(ax: number, az: number): number { const x = ax + 0.55 * noise(ax * 1.3 + 7, az * 1.3) + 0.16 * noise(ax * 4.1, az * 4.1 + 3), z = az + 0.55 * noise(ax * 1.3, az * 1.3 + 13) + 0.16 * noise(ax * 4.1 + 9, az * 4.1); let sum = 0, size = 0.5, weight = 1, scale = 1; for (let i = 0; i < 6; i++) { const n = (1.09 - Math.sqrt(noise(x * scale + i * 11.7, z * scale - i * 5.3) ** 2 + 0.008 + i * i * 0.0034)) ** 2 * weight; weight = Math.min(1, n * 1.9); sum += n * size; size *= 0.5; scale *= 2.07; } return sum; }
 function peaks(): void {
-  const across = 1000, along = 300, position = new Float32Array((across + 1) * (along + 1) * 3), normal = new Float32Array(position.length), shade = new Float32Array(position.length / 3);
+  const across = 1200, along = 360, position = new Float32Array((across + 1) * (along + 1) * 3), normal = new Float32Array(position.length), shade = new Float32Array(position.length / 3);
   const high = (x: number, z: number) => { const r = Math.hypot(x, z + 70), turn = Math.atan2(x, -(z + 70)); return MOUNTAIN.clouds - 190 + smooth(620, 1500, r) * (70 + 900 * crests(x / 2300 + 2.4, z / 2300 - 1.1) ** 2.1 * (0.62 + 0.75 * noise(turn * 1.15 + 4, 0.5) ** 2 + 0.3 * noise(turn * 2.6, 3.5)) * (0.8 + 0.6 * smooth(1300, 4200, r))) - 260 * smooth(4300, 5600, r); };
   for (let j = 0, at = 0; j <= along; j++) for (let i = 0; i <= across; i++, at += 3) {
     const turn = i / across * Math.PI * 2, r = 640 + 4800 * (j / along) ** 1.35, x = Math.sin(turn) * r, z = -Math.cos(turn) * r - 70, y = high(x, z), e = 3 + r * 0.0022, dx = high(x + e, z) - high(x - e, z), dz = high(x, z + e) - high(x, z - e), size = Math.hypot(dx, 2 * e, dz);

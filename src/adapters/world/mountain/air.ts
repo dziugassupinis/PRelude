@@ -1,9 +1,10 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What everything on the mountain shares: moonlight, soft light, and the air, which is thick with snow at first and clear as glass later. */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, Break, select, hash, screenCoordinate, uniform, vec3, vec4, float, exp, length, max, min, mix, smoothstep, positionWorld, cameraPosition, texture3D, normalWorld, texture, normalMap, vec2 } from 'three/tsl';
+import { Fn, If, Loop, Break, select, uniform, vec3, vec4, float, exp, length, max, min, mix, smoothstep, positionWorld, cameraPosition, texture3D, normalWorld, texture, normalMap, vec2 } from 'three/tsl';
 import { MOUNTAIN } from '../../../core/mountain.ts';
 import { buildAmbience } from '../ambience.ts';
+import { grain } from '../grain.ts';
 import { buildHeights } from '../ground/heights.ts';
 import { LIGHT, type Shape } from '../ground/shape.ts';
 import type { Lumps } from '../lumps.ts';
@@ -32,7 +33,7 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
   const cloud = Fn(([from, dir, far]) => {
     const left = float(1).toVar(), glow = vec3(0).toVar(), edge = u.front.add(42).toConst(), pace = dir.xz.dot(DOWN).toConst(), start = select(along(from).greaterThan(edge), select(pace.lessThan(-0.001), edge.sub(along(from)).div(pace.min(-0.001)), float(1e5)), float(0)).toConst(), end = min(far, start.add(230)).toConst();
     If(end.greaterThan(start.add(0.5)), () => {
-      const span = end.sub(start).toConst(), jitter = hash(screenCoordinate.x.add(screenCoordinate.y.mul(2371)).add(u.clock.mul(60).floor().mod(512).mul(7919))).toConst(), last = start.toVar(), lamp = vec3(0.34, 0.86, 0.38).normalize();
+      const span = end.sub(start).toConst(), jitter = grain(u.clock).toConst(), last = start.toVar(), lamp = vec3(0.34, 0.86, 0.38).normalize();
       Loop(17, ({ i }) => {
         const n = float(i).add(jitter).div(17).toConst(), t = start.add(span.mul(n.mul(0.45).add(n.mul(n).mul(0.55)))).toConst(), dt = t.sub(last).toConst(), p = from.add(dir.mul(t)).toConst(); last.assign(t);
         const here = powder(p, float(1)).toConst();
@@ -70,7 +71,7 @@ export function buildMountainAir(lumps: Lumps, shape: Shape, wispLamp: THREE.Poi
       if (!to) {
         to = new THREE.MeshStandardNodeMaterial(); if (from.normalMap) to.normalNode = normalMap(texture(from.normalMap), vec2(1));
         const base = texture(from.map).rgb, grey = vec3(base.dot(vec3(0.3, 0.59, 0.11))).mul(vec3(0.62, 0.66, 0.74)), lies = smoothstep(0.42, 0.72, normalWorld.y.add(noise(here.mul(0.55)).b.sub(0.5).mul(0.5))).toVar();
-        settle(to, { albedo: mix(grey, vec3(0.8, 0.85, 0.92), lies), roughness: mix(float(0.75), float(0.6), lies), ao: from.aoMap ? texture(from.aoMap).r : float(1) }); known.set(from, to);
+        settle(to, { albedo: mix(grey, vec3(0.8, 0.85, 0.92), lies), roughness: mix(float(0.75), float(0.6), lies), ao: (from.aoMap ? texture(from.aoMap).r : float(1)).mul(0.85) }); known.set(from, to);
       }
       mesh.material = to; mesh.castShadow = mesh.receiveShadow = true;
     });

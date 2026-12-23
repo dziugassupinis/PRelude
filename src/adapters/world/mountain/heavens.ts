@@ -9,6 +9,7 @@ import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, t
 import { lasting, reached, type Wave } from '../../../core/aurora.ts';
 import { smooth } from '../../../core/noise.ts';
 import { TUNING } from '../../../core/tuning.ts';
+import { scatter } from '../grain.ts';
 import { LIGHT } from '../ground/shape.ts';
 import type { Lumps } from '../lumps.ts';
 import { buildStars } from '../stars.ts';
@@ -74,8 +75,8 @@ export function buildHeavens(noise: Lumps, disc: THREE.Texture) {
   })().compute(WIDE * TALL / 16, [64]);
 
   /** Clouds, sky and northern lights in one direction. */
-  // Read in four places, because the points of the picture are painted in turns, and that would show as a fine weave.
-  const colour = (dir) => { const at = placeOf(dir).toVar(), one = (x: number, y: number) => texture(map, at.add(vec2(x / WIDE, y / TALL)), 0).rgb; return one(-1, -1).add(one(1, -1)).add(one(-1, 1)).add(one(1, 1)).mul(0.25); };
+  // Read in four places that move with every picture, because the points of the sky are painted in turns, and that would show as a fine weave.
+  const colour = (dir) => { const at = placeOf(dir).add(scatter(u.clock).div(vec2(WIDE, TALL))).toVar(), one = (x: number, y: number) => texture(map, at.add(vec2(x / WIDE, y / TALL)), 0).rgb; return one(-1, -1).add(one(1, -1)).add(one(-1, 1)).add(one(1, 1)).mul(0.25); };
   /** The full moon: NASA's photo on a ball, seven times as large as the real one. */
   const SIZE = 0.056, moon = Fn(([dir]) => {
     // Measured on the flat picture, because a wide lens would pull it into an egg near the edge.

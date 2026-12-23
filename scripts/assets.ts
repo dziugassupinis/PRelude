@@ -37,6 +37,10 @@ const LIST: Record<string, Surface | Model | Photo> = {
   moon_nasa: { kind: 'photo', world: 'mountain', url: 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_1k.jpg' },
   moon_03: { kind: 'surface', world: 'moon', size: 2048 },
   moon_dusted_05: { kind: 'surface', world: 'moon', size: 1024 },
+  moon_meteor_01: { kind: 'surface', world: 'moon', size: 1024 },
+  moon_rock_03: { kind: 'model', world: 'moon', triangles: 700, texture: 512 },
+  moon_rock_05: { kind: 'model', world: 'moon', triangles: 700, texture: 512 },
+  moon_rock_07: { kind: 'model', world: 'moon', triangles: 700, texture: 512 },
 };
 
 const CACHE = '.cache', OUT = 'public/assets', AGENT = { headers: { 'User-Agent': 'asset-lookup/1.0' } };

@@ -17,8 +17,9 @@ export function buildSnow(air: MountainAir, shape: Shape, later: Shape, ring: Ri
   const bare = smoothstep(0.63, 0.47, n.y.add(lumps.g.sub(0.45).mul(0.42)).add(stone.arh.b.sub(0.5).mul(0.16))).toVar();
   // Snow that blows along the ground in long, fast streaks.
   const run = at.sub(u.blown.xz.mul(1.15)), along = run.x.mul(0.93).add(run.y.mul(0.36)), across = run.y.mul(0.93).sub(run.x.mul(0.36)), streak = smoothstep(0.44, 0.8, noise(vec3(along.mul(0.055), across.mul(0.34), 0.4)).r.add(noise(vec3(along.mul(0.2), across.mul(1.1), 0.1)).r.mul(0.3))).mul(u.snow);
-  const rockColour = vec3(stone.colour.dot(vec3(0.3, 0.59, 0.11))).mul(cliffs.mul(2.1).add(0.12)).mul(vec3(0.4, 0.44, 0.52)), albedo = mix(SNOW.mul(wide.arh.r.mul(0.22).add(0.78)).mul(near.colour.r.mul(0.2).add(0.82)).min(0.94), rockColour, bare);
-  const carved = vec2(noise(vec3(along.add(u.blown.x).mul(0.05), across.add(u.blown.z).mul(0.5), 0.9)).b.sub(0.5), 0).mul(0.3), slope = mix(wide.slope.mul(0.62).add(near.slope.mul(0.34)).add(carved), stone.slope.mul(1.3), bare), normal = normalize(vec3(n.x.add(slope.x), n.y, n.z.sub(slope.y)));
+  /* Ridges that the wind has cut, long and low, and waves of drifted snow between them. */ const ridges = (long, narrow, layer) => noise(vec3(at.x.mul(0.93).add(at.y.mul(0.36)).mul(long), at.y.mul(0.93).sub(at.x.mul(0.36)).mul(narrow), layer)), cut = ridges(0.05, 0.5, 0.9), drifts = ridges(0.021, 0.12, 0.35), close = smoothstep(16, 2, length(cameraPosition.sub(positionWorld)));
+  const rockColour = vec3(stone.colour.dot(vec3(0.3, 0.59, 0.11))).mul(cliffs.mul(2.1).add(0.12)).mul(vec3(0.4, 0.44, 0.52)), albedo = mix(SNOW.mul(wide.arh.r.mul(0.22).add(0.78)).mul(near.colour.r.mul(0.2).add(0.82)).mul(cut.b.sub(0.45).mul(0.22).add(drifts.r.sub(0.5).mul(0.3)).add(1)).min(0.94), rockColour, bare);
+  const carved = vec2(cut.b.sub(0.5).mul(0.42).add(drifts.g.sub(0.45).mul(0.5)), drifts.r.sub(0.5).mul(0.36)), slope = mix(wide.slope.mul(0.44).add(near.slope.mul(close.mul(0.17).add(0.05))).add(carved), stone.slope.mul(1.3), bare), normal = normalize(vec3(n.x.add(slope.x), n.y, n.z.sub(slope.y)));
 
   /** Tiny flat crystals. Each one shines only from one angle, so they come and go with every step. */
   const sparkle = Fn(() => {
@@ -28,15 +29,17 @@ export function buildSnow(air: MountainAir, shape: Shape, later: Shape, ring: Ri
   })().mul(bare.oneMinus());
 
   const material = new THREE.MeshStandardNodeMaterial(); material.normalNode = normalize(cameraViewMatrix.mul(vec4(normal, 0)).xyz);
-  settle(material, { albedo, roughness: mix(float(0.62), stone.arh.g, bare), ao: mix(wide.arh.r, stone.arh.r, bare) }, { shade: shaded(), extra: sparkle.mul(shaded()).add(vec3(u.upper).mul(streak).mul(0.34)) });
+  settle(material, { albedo, roughness: mix(float(0.62), stone.arh.g, bare), /* The scan is dark in every dent. Snow lets the light through. */ ao: mix(wide.arh.r.sub(0.55).mul(1.6).add(0.8).clamp(0, 1), stone.arh.r, bare) }, { shade: shaded(), extra: sparkle.mul(shaded()).add(vec3(u.upper).mul(streak).mul(0.34)) });
   const ground = new THREE.Mesh(shapeOf(shape), material), ridge = new THREE.Mesh(shapeOf(later), material); for (const one of [ground, ridge]) { one.receiveShadow = true; one.frustumCulled = false; one.name = 'snow'; }
 
   // --- peaks far away, lit by hand: they get neither shadows nor scans, only shape ---
   const far = new THREE.MeshBasicNodeMaterial(); far.fog = false; far.colorNode = vec3(0);
   far.outputNode = Fn(() => {
-    const p = here.toConst(), v = normalWorld.toConst(), rough = noise(p.mul(0.0085)).toConst(), fine = noise(p.mul(0.034)).toConst(), lies = smoothstep(0.4, 0.62, v.y.add(rough.g.sub(0.45).mul(0.34)).add(fine.b.sub(0.45).mul(0.22))).toConst();
-    const bent = normalize(v.add(vec3(rough.b.sub(0.45), 0, fine.g.sub(0.45)).mul(0.5))), lamp = max(dot(bent, vec3(...LIGHT.mountain)), 0).mul(shaded()), base = mix(vec3(0.1, 0.112, 0.14), SNOW, lies).toConst();
-    const lit = base.mul(vec3(heavens.u.moonlight).mul(lamp).mul(0.86).add(vec3(0.03, 0.052, 0.1)).add(vec3(heavens.u.tint).mul(u.aurora).mul(v.y).mul(0.4)));
+    // The scan of a rock face, as large as a cliff. Snow stays on its ledges.
+    const p = here.toConst(), v = normalWorld.toConst(), rough = noise(p.mul(0.0085)).toConst(), turned = smoothstep(0.35, 0.65, v.x.abs().div(v.x.abs().add(v.z.abs()).max(0.001))).toConst(), face = (map, metres) => mix(texture(map, vec2(p.x, p.y).div(metres)), texture(map, vec2(p.z, p.y).div(metres)), turned).toConst();
+    const large = face(look.rock.arh, 230), small = face(look.rock.arh, 63), grey = face(look.rock.colour, 140).g.div(0.145).toConst(), ledge = large.b.mul(0.6).add(small.b.mul(0.4)).sub(0.58).toConst(), lies = smoothstep(0.44, 0.6, v.y.add(rough.g.sub(0.45).mul(0.2)).add(ledge.mul(1.15))).toConst();
+    const bent = normalize(v.add(vec3(ledge, 0, large.b.sub(small.b)).mul(1.1))), lamp = max(dot(bent, vec3(...LIGHT.mountain)), 0).mul(shaded()), base = mix(vec3(0.125, 0.135, 0.165).mul(grey.mul(grey).clamp(0.25, 2.4)), SNOW, lies).toConst();
+    const lit = base.mul(vec3(heavens.u.moonlight).mul(lamp).mul(0.86).add(vec3(0.036, 0.06, 0.112)).add(vec3(heavens.u.tint).mul(u.aurora).mul(v.y).mul(0.4)));
     const air2 = air.veil(positionWorld).toConst(); return vec4(mix(lit, air2.rgb, air2.a), 1);
   })();
   const peaks = new THREE.Mesh(shapeOf(ring), far); peaks.frustumCulled = false; peaks.name = 'peaks';
