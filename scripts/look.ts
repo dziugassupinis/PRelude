@@ -8,8 +8,10 @@ import { createServer } from 'vite';
 
 const MOMENTS: Record<string, string> = {
   title: '', room: `game.begin(); game.screen.title('gone')`,
+  blizzard: `await game.jump('mountain', 6, -20)`, lull: `await game.jump('mountain', 20.5, -52, 0.5, 0.1)`, slide: `await game.jump('mountain', 26, -58, 0.7, 0.08)`, hit: `await game.jump('mountain', 29.4, -62, 0.6, 0.08)`, clearing: `await game.jump('mountain', 35, -72, 0.2, 0.05)`, night: `await game.jump('mountain', 50, -92, 0.1, 0.06)`, summit: `await game.jump('mountain', 58, -122, 0.1, 0.05)`,
   evening: `await game.jump('island', 3, -11, 0.05)`, coming: `await game.jump('island', 17, -30)`, receding: `await game.jump('island', 28, -46)`, wreck: `await game.jump('island', 40, -76, 0.6, 0.06)`, wave: `await game.jump('island', 58, -118, 0.02, 0.06)`,
 };
+/** `play` lets time run for some seconds before the picture, because light and noise settle over time. */
 const wanted = process.argv.slice(2), size = { width: Number(process.env.W ?? 1440), height: Number(process.env.H ?? 810) };
 const server = process.env.PORT ? null : await createServer({ server: { port: Number(process.env.OWN ?? 5240) }, logLevel: 'error' });
 await server?.listen();

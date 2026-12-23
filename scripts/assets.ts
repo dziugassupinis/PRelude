@@ -14,9 +14,11 @@ import sharp from 'sharp';
 
 type Files = Record<string, Record<string, Record<string, { url: string; size: number; include?: Record<string, { url: string }> }>>>;
 interface Surface { readonly kind: 'surface'; readonly world: string; readonly size: 1024 | 2048 }
+/** One picture from NASA, which is in the public domain. */
+interface Photo { readonly kind: 'photo'; readonly world: string; readonly url: string }
 interface Model { readonly kind: 'model'; readonly world: string; readonly triangles: number; readonly texture: 512 | 1024 | 2048 }
 
-const LIST: Record<string, Surface | Model> = {
+const LIST: Record<string, Surface | Model | Photo> = {
   painted_plaster_wall: { kind: 'surface', world: 'room', size: 2048 },
   wood_floor_worn: { kind: 'surface', world: 'room', size: 2048 },
   aerial_beach_01: { kind: 'surface', world: 'island', size: 2048 },
@@ -30,6 +32,11 @@ const LIST: Record<string, Surface | Model> = {
   coastal_cliff_04: { kind: 'model', world: 'island', triangles: 40_000, texture: 2048 },
   dead_tree_trunk_02: { kind: 'model', world: 'island', triangles: 8_000, texture: 1024 },
   searsia_lucida: { kind: 'model', world: 'island', triangles: 60_000, texture: 1024 },
+  snow_02: { kind: 'surface', world: 'mountain', size: 2048 },
+  rock_face_03: { kind: 'surface', world: 'mountain', size: 1024 },
+  moon_nasa: { kind: 'photo', world: 'mountain', url: 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_1k.jpg' },
+  moon_03: { kind: 'surface', world: 'moon', size: 2048 },
+  moon_dusted_05: { kind: 'surface', world: 'moon', size: 1024 },
 };
 
 const CACHE = '.cache', OUT = 'public/assets', AGENT = { headers: { 'User-Agent': 'asset-lookup/1.0' } };
@@ -59,6 +66,11 @@ async function surface(name: string, { world, size }: Surface): Promise<void> {
   console.log(name, ['colour', 'normal', 'arh'].map((part) => weigh(to(part))).join(', '));
 }
 
+async function photo(name: string, { world, url }: Photo): Promise<void> {
+  const from = await fetched(url, join(CACHE, name, 'photo.jpg')), to = join(OUT, world, `${name}.webp`); mkdirSync(join(OUT, world), { recursive: true });
+  await sharp(from).webp({ quality: 88 }).toFile(to); console.log(name, weigh(to));
+}
+
 async function model(name: string, { world, triangles, texture }: Model): Promise<void> {
   const files = await list(name), k = texture === 2048 ? '2k' : '1k', { url, include = {} } = files.gltf![k]!.gltf!, folder = join(CACHE, name, k), main = join(folder, 'model.gltf');
   await fetched(url, main);
@@ -77,10 +89,10 @@ async function model(name: string, { world, triangles, texture }: Model): Promis
   console.log(name, `${Math.round(before)} -> ${Math.round(count())} triangles,`, weigh(to), document.getRoot().listNodes().map((node) => node.getName()).slice(0, 12).join(' '));
 }
 
-const asked = process.argv.slice(2), missing = Object.keys(LIST).filter((name) => { const one = LIST[name]!; return !existsSync(join(OUT, one.world, one.kind === 'model' ? `${name}.glb` : `${name}_colour.webp`)); });
+const asked = process.argv.slice(2), missing = Object.keys(LIST).filter((name) => { const one = LIST[name]!; return !existsSync(join(OUT, one.world, one.kind === 'model' ? `${name}.glb` : one.kind === 'photo' ? `${name}.webp` : `${name}_colour.webp`)); });
 for (const name of asked.length ? asked : missing) {
   const one = LIST[name];
   if (!one) throw new Error(`${name} is not in the list`);
-  await (one.kind === 'surface' ? surface(name, one) : model(name, one)).catch((error: unknown) => { console.log(name, 'FAILED', error); process.exitCode = 1; });
+  await (one.kind === 'surface' ? surface(name, one) : one.kind === 'photo' ? photo(name, one) : model(name, one)).catch((error: unknown) => { console.log(name, 'FAILED', error); process.exitCode = 1; });
 }
-writeFileSync('public/assets/CREDITS.md', `# Scans\n\nAll from [Poly Haven](https://polyhaven.com), CC0. Simplified and compressed by \`scripts/assets.ts\`.\n\n${Object.keys(LIST).sort().map((name) => `- [${name}](https://polyhaven.com/a/${name})`).join('\n')}\n`);
+writeFileSync('public/assets/CREDITS.md', `# Scans\n\nAll from [Poly Haven](https://polyhaven.com), CC0. Simplified and compressed by \`scripts/assets.ts\`.\n\n${Object.keys(LIST).filter((name) => LIST[name]!.kind !== 'photo').sort().map((name) => `- [${name}](https://polyhaven.com/a/${name})`).join('\n')}\n\n# Photo\n\nThe moon above the mountain: NASA's Scientific Visualization Studio, [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), public domain.\n`);

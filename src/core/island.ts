@@ -1,6 +1,5 @@
 import { hills, mix, smooth } from './noise.ts';
-import { TUNING } from './tuning.ts';
-import type { Bounds } from './walk.ts';
+import { wayBounds, type Bounds, type Spot } from './walk.ts';
 
 /**
  * The island in numbers. The room stands at the start, its floor at height 0. The walk goes along
@@ -28,15 +27,8 @@ export function groundAt(x: number, z: number): number {
   return mix(mix(height, ISLAND.sea - 5.2, door), -0.17, bed0);
 }
 
-/** Free to roam, but not to get lost: the way is wide at the beach and narrower at the door. */
-export function islandBounds(pastDoor: () => boolean, door: { readonly x: number; readonly z: number } = ISLAND.door): Bounds {
-  const gap = TUNING.door.width / 2 - TUNING.walk.radius * 0.55;
-  return (x, z) => {
-    if (pastDoor() && Math.abs(x - door.x) < gap + 0.1 && z < door.z + 0.6) return [Math.max(door.x - gap, Math.min(door.x + gap, x)), Math.max(door.z - 1.2, z)];
-    const wide = mix(17, 9, smooth(-90, ISLAND.door.z, z)), middle = pathX(z), atZ = Math.max(door.z + 0.42, Math.min(5, z));
-    return [Math.max(middle - wide, Math.min(middle + wide, x)), atZ];
-  };
-}
+/** The way is wide at the beach and narrower at the door. */
+export const islandBounds = (pastDoor: () => boolean, door: Spot = ISLAND.door): Bounds => wayBounds({ pathX, wide: (z) => mix(17, 9, smooth(-90, ISLAND.door.z, z)) }, pastDoor, door);
 export const islandProgress = (z: number): number => Math.max(0, Math.min(1, (z + 3.2) / (ISLAND.door.z + 3.2)));
 
 export interface IslandWeather {

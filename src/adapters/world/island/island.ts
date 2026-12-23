@@ -16,7 +16,8 @@ import { buildDome } from './dome.ts';
 import { buildDuneGrass, buildPalms } from './palms.ts';
 import { buildSand } from './sand.ts';
 import { buildSea } from './sea.ts';
-import { workOut } from './shape.ts';
+import { workOut } from '../ground/shape.ts';
+import { lead, lingering } from '../guide.ts';
 import { buildWaves } from './waves.ts';
 import { buildWeather } from './weather.ts';
 
@@ -28,10 +29,10 @@ const fall = (t: number): number => { if (t <= 0) return 0; if (t < 1) return t 
 /** Seconds of story at which lightning strikes, where, and how strong. The one at 44.5 hits the wreck. */
 const STRIKES = [[26.5, 150, -640, 0.45], [30.5, -260, -560, 0.6], [34.6, 60, -480, 0.8], [38.4, -120, -420, 0.8], [41.6, 210, -390, 0.7], [44.5, -23, -99, 1.25], [48.2, 130, -330, 0.9], [51.4, -90, -360, 1], [54.2, 30, -340, 1.1], [57, 170, -300, 1], [59.6, -60, -310, 1.15], [62.2, 20, -320, 1.25]] as const;
 
-export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, breath }: Loan): Promise<Place> {
-  const [shape, ripples, fine, stony, bark, ship, rocksA, rocksB, boulder, cliff, trunk, bush] = await Promise.all([workOut(), surface('island/aerial_beach_01'), surface('island/damp_beach_sand'), surface('island/coast_sand_rocks_02'), surface('island/palm_bark'), model('island/ship_pinnace'), model('island/coast_land_rocks_02'), model('island/coast_land_rocks_03'), model('island/coast_rocks_05'), model('island/coastal_cliff_04'), model('island/dead_tree_trunk_02'), model('island/searsia_lucida')]);
+export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, breath, lumps }: Loan): Promise<Place> {
+  const [shape, ripples, fine, stony, bark, ship, rocksA, rocksB, boulder, cliff, trunk, bush] = await Promise.all([workOut('island'), surface('island/aerial_beach_01'), surface('island/damp_beach_sand'), surface('island/coast_sand_rocks_02'), surface('island/palm_bark'), model('island/ship_pinnace'), model('island/coast_land_rocks_02'), model('island/coast_land_rocks_03'), model('island/coast_rocks_05'), model('island/coastal_cliff_04'), model('island/dead_tree_trunk_02'), model('island/searsia_lucida')]);
   await breath();
-  const skylight = buildSkylight(), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
+  const skylight = buildSkylight(lumps), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
   const sand = buildSand(air, shape, { ripples, fine, stony }), sea = buildSea(air, waves, ripples); await breath();
   const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(skylight); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight }, { alone: true });
@@ -54,8 +55,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   // The roof hangs on the wall behind, and unfolds with it.
   const { slabs } = room, roofPivot = new THREE.Group();
 
-  const sunAt = skylight.u.sun.value as THREE.Vector3, SUN = new THREE.Color(), light = new THREE.Vector3(0, 1.5, -4.1), up = new THREE.Vector3(), landed = new Set<string>(), start = pathX(-3);
-  void start;
+  const sunAt = skylight.u.sun.value as THREE.Vector3, SUN = new THREE.Color(), light = new THREE.Vector3(0, 1.5, -4.1), landed = new Set<string>();
   /** The colour of low sun after its long way through the air. */
   const mass = 1 / (sunAt.y + 0.506 * (Math.asin(sunAt.y) * 180 / Math.PI + 6.08) ** -1.636);
   SUN.setRGB(...[5.802, 13.558, 33.1].map((ray, i) => Math.exp(-(ray * 8 + 5.2 * 1.2 + [0.65, 1.881, 0.085][i]! * 15) * 1e-3 * mass)) as [number, number, number]);
@@ -107,12 +107,9 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       dome.update(camera.position);
 
       // The light waits in the room, leads across the beach, and slips under the door.
-      const speed = Math.hypot(body.vx, body.vz); idle = speed < 0.3 && phase === 'outside' ? idle + dt : Math.max(0, idle - dt * 3);
-      const toDoor = body.z - doorAt.z, lead = Math.max(3.2, 10 - Math.max(0, idle - 3) * 0.7), z = Math.max(doorAt.z + 0.25, body.z - lead);
-      if (!opened || since < 1.9) light.set(0, 1.5 + smooth(0, 1.6, since) * 0.35 * Number(opened), -4.1);
-      else if (toDoor < 17) light.set(doorAt.x, doorAt.y + mix(2.55, 0.02, smooth(12.5, 6.5, toDoor)), doorAt.z + mix(0.5, 0.12, smooth(12.5, 6.5, toDoor)));
-      else light.set(journey.summoned ? doorAt.x : pathX(z), Math.max(surfaceAt(pathX(z), z), now.sea) + 1.95 + Math.sin((u.clock.value as number) * 0.8) * 0.18 + Math.max(0, 5 - gone) * 0.3, z);
-      const hiding = opened && toDoor < 17 ? 1 - smooth(9, 6.5, toDoor) : 1;
+      idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside');
+      let hiding = 1; if (!opened || since < 1.9) light.set(0, 1.5 + smooth(0, 1.6, since) * 0.35 * Number(opened), -4.1);
+      else hiding = lead(light, body, doorAt, { pathX, heightAt: (x, z) => Math.max(surfaceAt(x, z), now.sea) + Math.max(0, 5 - gone) * 0.3, far: Math.max(3.2, 10 - Math.max(0, idle - 3) * 0.7), summoned: journey.summoned, clock: u.clock.value as number });
       wisp.intensity = 7 * mix(1, 0.55, Number(opened)) * mix(0.15, 1, hiding); room.u.orb.value = opened ? 9 * (1 - smooth(1.2, 2.6, since)) : 9; room.u.fill.value = 0.02 * (1 - (room.u.open.value as number));
       halo.value = mix(1, 0.4, Number(opened)); door.u.strip.value = 1 + (1 - hiding) * 1.6;
 
@@ -122,7 +119,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       });
     },
     prepare(gpu, { dt, journey }) { skylight.update(gpu, dt, islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2); if (outside.visible) waves.update(gpu); },
-    step(body, left) { if (Math.abs(body.x) < half && body.z > -length - height) return; up.set(groundAt(body.x - 0.1, body.z) - groundAt(body.x + 0.1, body.z), 0.2, groundAt(body.x, body.z - 0.1) - groundAt(body.x, body.z + 0.1)).normalize(); sand.press(body.x, groundAt(body.x, body.z), body.z, body.yaw, left, up); },
+    step(body, left) { if (Math.abs(body.x) < half && body.z > -length - height) return; sand.press(body.x, body.z, body.yaw, left, groundAt); },
     summon(body) { const z = Math.max(ISLAND.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     sun: () => ({ direction: sunAt, power: (1 - islandWeather(0).storm) * (air.sun.intensity / 9.3) }),
     dispose() { air.sun.intensity = air.flash.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [ripples, fine, stony, bark].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },

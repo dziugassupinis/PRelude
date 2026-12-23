@@ -4,7 +4,7 @@ import type { Body } from '../core/walk.ts';
 /** Something in the world that makes a sound. `side` goes from -1 on the left to 1 on the right. */
 export type Noise =
   | { kind: 'thunder'; /** Metres away. Sound needs its time. */ far: number; side: number; /** 1 is a normal strike. */ size: number }
-  | { kind: 'tremble' } | { kind: 'wall'; side: number; heavy: number } | { kind: 'shut' };
+  | { kind: 'tremble' } | { kind: 'freeze' } | { kind: 'rip'; side: number; heavy: number } | { kind: 'crack'; side: number } | { kind: 'wall'; side: number; heavy: number } | { kind: 'shut' };
 
 /** Everything that can be heard. Silent until the player asks for it. */
 export interface Ears {

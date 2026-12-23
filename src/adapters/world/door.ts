@@ -7,7 +7,7 @@ import { TUNING } from '../../core/tuning.ts';
 import type { Surface } from './load.ts';
 import type { Portal } from './portal.ts';
 import { GLOW } from './room.ts';
-import type { Skylight } from './skylight.ts';
+import type { Sky } from './ambience.ts';
 
 const { width: W, height: H } = TUNING.door, GAP = 0.012, DEEP = 0.045;
 const ease = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s * s * s * (s * (s * 6 - 15) + 10); };
@@ -26,7 +26,7 @@ function face(w: number, h: number, sign: 1 | -1): THREE.BufferGeometry {
   return sign > 0 ? geometry : geometry.rotateY(Math.PI);
 }
 
-export interface DoorLook { readonly wood: Surface; readonly portal: Portal; readonly lamps: THREE.Light[]; readonly skylight: Skylight | null }
+export interface DoorLook { readonly wood: Surface; readonly portal: Portal; readonly lamps: THREE.Light[]; readonly skylight: Sky | null }
 export function buildDoor(look: DoorLook, options: { alone: boolean }) {
   const object = new THREE.Group(), leaf = new THREE.Group(), u = { fill: uniform(0.004), glow: uniform(1), strip: uniform(1) };
   const finish = (material: THREE.MeshStandardNodeMaterial, albedo, roughness, behind: boolean) => {

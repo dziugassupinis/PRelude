@@ -1,11 +1,12 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What the camera adds: a steady, sharp picture from a smaller one, glow, sun rays, rain on the glass, film colours. */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, pass, mrt, output, velocity, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, min, hash, screenCoordinate, renderOutput, clamp, luminance, length, fract, floor, sin, abs, pow } from 'three/tsl';
+import { Fn, If, Loop, pass, mrt, output, velocity, uniform, screenUV, vec2, vec3, vec4, float, mix, smoothstep, max, min, hash, screenCoordinate, renderOutput, clamp, luminance, length, fract, floor, sin, abs, texture3D } from 'three/tsl';
+import type { Lumps } from './lumps.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 
-export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, lumps: Lumps) {
   const pipeline = new THREE.RenderPipeline(renderer), picture = pass(scene, camera, { samples: 0 });
   // Motion counts only where something solid was drawn. Rain and sparks leave it alone.
   picture.setMRT(mrt({ output, velocity: vec4(velocity, 0, 1) }).setBlendMode('velocity', new THREE.BlendMode(THREE.NormalBlending)));
@@ -13,7 +14,7 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   // How much each new picture counts. A flash of lightning needs far more than a quiet evening.
   const fresh = uniform(0.05); steady.currentFrameWeight = fresh;
   const glow = bloom(sharp, 0.11, 0.65, 1.3), soft = glow.getTextureNode();
-  const u = { sunAt: uniform(new THREE.Vector2(0.5, 0.6)), rays: uniform(0), rain: uniform(0), clock: uniform(0), aspect: uniform(1.6), white: uniform(0), black: uniform(0), flash: uniform(new THREE.Color(0, 0, 0)), grade: uniform(0), crisp: uniform(0.5), fresh };
+  const u = { sunAt: uniform(new THREE.Vector2(0.5, 0.6)), rays: uniform(0), rain: uniform(0), clock: uniform(0), aspect: uniform(1.6), white: uniform(0), frost: uniform(0), black: uniform(0), flash: uniform(new THREE.Color(0, 0, 0)), grade: uniform(0), crisp: uniform(0.5), fresh };
   const grain = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1973)).add(u.clock.mul(60).floor().mod(1024).mul(7919)));
 
   /** Drops on the glass: some sit still and dry, some run down. Gives how far the picture is bent. */
@@ -36,6 +37,9 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
   const composed = Fn(() => {
     const at = screenUV.toVar(), corner = length(screenUV.sub(0.5).mul(vec2(1.05, 1.12))).toConst();
     If(u.rain.greaterThan(0.01), () => { at.addAssign(drops(screenUV)); });
+    // Ice grows in from the corners, and bends what is behind it.
+    const ice = float(0).toVar(), grown = float(0).toVar();
+    If(u.frost.greaterThan(0.01), () => { const p = screenUV.sub(0.5).mul(vec2(u.aspect, 1)).toConst(), a = texture3D(lumps.box, vec3(p.mul(0.5), 0.31), 0).toConst(), b = texture3D(lumps.box, vec3(p.mul(1.7), 0.77), 0).toConst(); grown.assign(a.g.mul(0.3).add(b.b.mul(0.34))); ice.assign(smoothstep(0.66, 1.02, corner.mul(1.12).add(grown).sub(u.frost.oneMinus().mul(0.55)))); at.addAssign(vec2(b.g.sub(0.45), b.a.sub(0.45)).mul(ice).mul(0.05)); });
     const texel = vec2(1).div(vec2(sharp.size(0))).toConst(), look = (x, y) => { const c = sharp.sample(at.add(texel.mul(vec2(x, y)))).level(0).rgb.toConst(); return c.div(max(max(c.r, c.g), c.b).add(1)).toConst(); }, colour = look(0, 0).toVar();
     // Upscaling softens. This brings the edges back, but never beyond their neighbours.
     const n = look(0, 1), s = look(0, -1), e = look(1, 0), w = look(-1, 0);
@@ -48,13 +52,14 @@ export function buildLens(renderer: THREE.WebGPURenderer, scene: THREE.Scene, ca
       Loop(14, () => { light.addAssign(min(soft.sample(clamp(spot, 0.002, 0.998)).level(0).rgb, 3).mul(weight)); spot.addAssign(walk); weight.mulAssign(0.9); });
       colour.addAssign(light.mul(u.rays).mul(0.05));
     });
+    colour.assign(mix(colour, colour.mul(0.7).add(vec3(luminance(colour)).mul(0.5)).add(vec3(0.05, 0.062, 0.078).mul(grown.mul(2))), ice.mul(0.62)));
     colour.addAssign(vec3(u.flash));
     colour.mulAssign(smoothstep(1.05, 0.2, corner).mul(0.5).add(0.5));
     // Film: cool shadows, warm lights, and less colour in the storm.
     const grey = luminance(colour).toConst();
     colour.assign(max(mix(vec3(grey), colour, mix(float(1.04), float(0.92), u.grade)), 0));
     colour.mulAssign(mix(mix(vec3(0.95, 0.99, 1.07), vec3(0.88, 1.0, 1.08), u.grade), vec3(1.02, 1, 0.97), smoothstep(0.02, 0.6, grey)));
-    colour.assign(mix(colour, vec3(14, 13.4, 12.6), pow(u.white, 2.2)));
+    colour.assign(mix(colour, vec3(2.5, 2.75, 3.05), smoothstep(0, 1, u.white)));
     return vec4(colour.mul(u.black.oneMinus()), 1);
   })();
   pipeline.outputColorTransform = false;

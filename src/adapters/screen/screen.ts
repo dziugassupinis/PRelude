@@ -19,6 +19,7 @@ export function buildScreen(links: LinkWriter) {
   const manual = () => [make('ul', { className: 'keys' }, ...WORDS.keys.map(([keys, what]) => rule(keys, what))), soundButton()];
   const [opens, escape, leave] = WORDS.full, full = () => make('p', { className: 'full' }, `${opens} `, cap(escape), ` ${leave}`);
   get('hint').append(make('b', { textContent: WORDS.begin }), full()); get('keys').append(...manual()); get('open').append(...WORDS.door[0].map(cap), make('span', { textContent: WORDS.door[1] }));
+  const lessons = Object.fromEntries(Object.entries(WORDS.lessons).map(([name, rules]) => { const list = make('ul', { className: 'keys' }, ...rules.map(([keys, what]) => rule(keys, what))); list.dataset.lesson = name; get('lesson').append(list); return [name, list]; }));
   pause.append(make('b', { textContent: WORDS.paused }), make('span', { textContent: WORDS.goOn }), full(), ...manual());
 
   /** The name turns into the request: "elude" fades, and "PR" moves to the end of the sentence that appears before it. */
@@ -67,6 +68,8 @@ export function buildScreen(links: LinkWriter) {
     stage(name: string): void { dataset.stage = name; pause.hidden = name !== 'paused'; },
     /** A door can be opened from here. The first time it also says how. */
     reach(on: boolean, teach: boolean): void { if (on) dataset.reach = teach ? 'teach' : ''; else delete dataset.reach; },
+    /** A hint about something the player hasn't tried yet. */
+    teach(lesson: string | null): void { for (const [name, list] of Object.entries(lessons)) list.classList.toggle('on', name === lesson); },
     reveal(invitation: Invitation | null): void { ask(invitation !== null, !calm); showPr(invitation); end.hidden = false; },
     /** Without the walk there is still the way to the PR. */
     plain(invitation: Invitation | null): void { dataset.plain = ''; ask(invitation !== null, false); showPr(invitation); end.append(make('p', { textContent: WORDS.without })); end.hidden = false; },

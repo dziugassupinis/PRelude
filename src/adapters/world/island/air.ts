@@ -1,9 +1,11 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** What every part of the island shares: its lights, its haze, the height of the ground, and how scans become part of the scene. */
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, vec2, vec3, vec4, float, exp, normalize, length, positionWorld, cameraPosition, max, lights, mix, normalMap, texture3D, output } from 'three/tsl';
+import { Fn, uniform, texture, vec2, vec3, vec4, float, exp, normalize, length, positionWorld, cameraPosition, max, mix, normalMap, texture3D } from 'three/tsl';
 import type { Skylight } from '../skylight.ts';
-import { MAP, type Shape } from './shape.ts';
+import { buildHeights } from '../ground/heights.ts';
+import type { Shape } from '../ground/shape.ts';
+import { settler } from '../settle.ts';
 
 export type Air = ReturnType<typeof buildAir>;
 export function buildAir(skylight: Skylight, shape: Shape, wispLamp: THREE.PointLight) {
@@ -13,11 +15,8 @@ export function buildAir(skylight: Skylight, shape: Shape, wispLamp: THREE.Point
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -30, near: 10, far: 260 });
   const lamps = [sun, flash, wispLamp];
 
-  const half = new Uint16Array(shape.map.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(shape.map[i]!);
-  const heights = new THREE.DataTexture(half, MAP.size, MAP.size, THREE.RedFormat, THREE.HalfFloatType);
-  Object.assign(heights, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+  const groundAt = buildHeights(shape);
   /** Place counted from the start of the island. */ const here = positionWorld.sub(u.origin);
-  const groundAt = (xz, level = 0) => texture(heights, xz.sub(vec2(MAP.x, MAP.z)).div(MAP.wide), level).r;
 
   /** How much of a thing the haze leaves, and the colour it gives instead. */
   const veil = Fn(([at]) => {
@@ -27,16 +26,7 @@ export function buildAir(skylight: Skylight, shape: Shape, wispLamp: THREE.Point
   });
   const hazy = (colour, at = positionWorld) => { const v = veil(at).toConst(); return mix(colour, v.rgb, v.a); };
 
-  /** Gives a surface the light of this place. */
-  function settle(material: THREE.MeshStandardNodeMaterial, { albedo, roughness, ao = float(1), metal = float(0) }, options: { extra?: unknown } = {}): THREE.MeshStandardNodeMaterial {
-    material.colorNode = albedo; material.roughnessNode = roughness; material.metalnessNode = metal; material.envNode = vec3(0); material.lightsNode = lights(lamps); material.fog = false;
-    let sky = skylight.glow({ albedo, roughness, ao, metal });
-    if (options.extra) sky = sky.add(options.extra);
-    material.emissiveNode = sky;
-    // Haze goes over everything, sunlight included.
-    material.outputNode = Fn(() => { const v = veil(positionWorld).toConst(); return vec4(mix(output.rgb, v.rgb, v.a), output.a); })();
-    return material;
-  }
+  const settle = settler(skylight, lamps, veil);
   /** Turns a scan into a part of the island: same light, same haze, and wet when it rains. */
   function adopt(group: THREE.Object3D, look: { tint?: THREE.Color; soaked?: number; leaves?: boolean; rough?: number } = {}): THREE.Object3D {
     const known = new Map<THREE.Material, THREE.Material>();

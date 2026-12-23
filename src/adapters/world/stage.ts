@@ -7,7 +7,8 @@ import { TUNING } from '../../core/tuning.ts';
 import type { Body, Bounds } from '../../core/walk.ts';
 import { bakeBounce } from './bounce.ts';
 import { buildLens } from './lens.ts';
-import { surface } from './load.ts';
+import { fetchLater, surface } from './load.ts';
+import { buildLumps, type Lumps } from './lumps.ts';
 import type { Noise } from '../../ports/ears.ts';
 import type { Mood, Moment, Place } from './places.ts';
 import { buildFirst, buildLast } from './plain.ts';
@@ -16,7 +17,7 @@ import type { RoomLook } from './room.ts';
 import { buildWisp } from './wisp.ts';
 
 export type Stage = Awaited<ReturnType<typeof buildStage>>;
-export interface Loan extends Omit<RoomLook, 'skylight' | 'lamps'> { readonly renderer: THREE.WebGPURenderer; readonly scene: THREE.Scene; readonly wisp: THREE.PointLight; /** How bright the light itself looks. */ readonly halo: { value: number }; readonly breath: () => Promise<void> }
+export interface Loan extends Omit<RoomLook, 'skylight' | 'lamps'> { readonly renderer: THREE.WebGPURenderer; readonly scene: THREE.Scene; readonly wisp: THREE.PointLight; /** How bright the light itself looks. */ readonly halo: { value: number }; readonly breath: () => Promise<void>; readonly lumps: Lumps }
 /** Lets the picture move on between two pieces of work. */
 const breath = () => new Promise<void>((done) => { requestAnimationFrame(() => { setTimeout(done, 0); }); });
 
@@ -29,13 +30,14 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   THREE.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.08, 9000), portal = buildPortal(), wisp = buildWisp(), lens = buildLens(renderer, scene, camera);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.08, 9000), portal = buildPortal(), wisp = buildWisp(), lumps = buildLumps(), lens = buildLens(renderer, scene, camera, lumps);
+  renderer.compute(lumps.fill);
   const [walls, floor] = await Promise.all([surface('room/painted_plaster_wall'), surface('room/wood_floor_worn')]), bounce = bakeBounce();
-  const loan: Loan = { walls, floor, bounce, portal, renderer, scene, wisp: wisp.lamp, halo: wisp.u.power as unknown as { value: number }, breath };
+  const loan: Loan = { walls, floor, bounce, portal, renderer, scene, wisp: wisp.lamp, halo: wisp.u.power as unknown as { value: number }, breath, lumps };
   scene.background = new THREE.Color(0, 0, 0);
   scene.add(portal.object, wisp.object, wisp.lamp);
 
-  const BUILD: Record<ChapterId, () => Promise<Place>> = { room: async () => buildFirst(loan, wisp.lamp), island: async () => (await import('./island/island.ts')).buildIsland(loan), end: async () => buildLast(loan, wisp.lamp) };
+  const BUILD: Record<ChapterId, () => Promise<Place>> = { room: async () => buildFirst(loan, wisp.lamp), island: async () => (await import('./island/island.ts')).buildIsland(loan), mountain: async () => (await import('./mountain/mountain.ts')).buildMountain(loan), moon: async () => (await import('./moon/moon.ts')).buildMoon(loan), end: async () => buildLast(loan, wisp.lamp) };
   const places = new Map<number, Place>(), coming = new Map<number, Promise<void>>(), origins: THREE.Vector3[] = [new THREE.Vector3()], before: Place[] = [];
   /** Every world begins at the door of the one before. */
   const settle = (index: number) => { const last = places.get(index - 1), at = index === 0 ? origins[0]! : (origins[index] ??= new THREE.Vector3()).copy(origins[index - 1]!).add(last!.doorAt); places.get(index)!.object.position.copy(at); return at; };
@@ -55,7 +57,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
   function resize(): void { renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; lensFov = camera.aspect > 1.4 ? 62 : 70; camera.fov = lensFov; camera.updateProjectionMatrix(); lens.u.aspect.value = camera.aspect; lens.picture.setResolutionScale(scale); }
   addEventListener('resize', resize); resize(); host.append(renderer.domElement);
 
-  const mood: Mood = { exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
+  const mood: Mood = { exposure: 1, adapts: 1, rain: 0, grade: 0, wisp: null, hurry: 1, shake: 0, sudden: 0, white: 0, frost: 0 }, p = new THREE.Vector3(), ahead = new THREE.Vector3(), v = new THREE.Vector3();
   const current = (journey: Journey) => places.get(journey.index)!;
   let noises: Noise[] = []; const tell = (noise: Noise) => { noises.push(noise); };
   const api = {
@@ -100,14 +102,14 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       lift += (ground - lift) * (1 - Math.exp(-dt * 9)); bob += (Math.min(1.5, speed) - bob) * (1 - Math.exp(-dt * 5));
       // Running widens the view a little, the way one stops seeing the edges.
       const wide = options.calm ? 0 : Math.max(0, Math.min(1, (speed - 1.05) / 0.5)); running += (wide - running) * (1 - Math.exp(-dt * 2.2)); const fov = lensFov + running * 5; if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); } breathing += dt * 1.35;
-      const foot = body.stride * Math.PI, up = Math.abs(Math.sin(foot)) * 0.032 * bob * quiet + Math.sin(breathing) * 0.0045 * quiet, side = Math.sin(foot) * 0.018 * bob * quiet;
+      const foot = body.stride * Math.PI, spring = journey.phase === 'outside' ? place.spring ?? 1 : 1, up = Math.abs(Math.sin(foot)) ** (spring > 1.5 ? 1.7 : 1) * 0.032 * spring * bob * quiet + Math.sin(breathing) * 0.0045 * quiet, side = Math.sin(foot) * 0.018 * bob * quiet;
       const jolt = mood.shake * (options.calm ? 0.15 : 1), sx = (Math.sin(clock * 41) + Math.sin(clock * 27.3)) * 0.5 * jolt, sy = (Math.sin(clock * 37.7) + Math.sin(clock * 23.1)) * 0.5 * jolt;
       sway += ((body.vx * Math.cos(body.yaw) - body.vz * Math.sin(body.yaw)) * -0.0045 * quiet - sway) * (1 - Math.exp(-dt * 4));
       camera.position.set(origin.x + body.x + Math.cos(body.yaw) * side, origin.y + lift + TUNING.walk.eye + up + sy * 0.02, origin.z + body.z - Math.sin(body.yaw) * side);
       camera.rotation.set(body.pitch + sy * 0.008 + Math.sin(foot * 2) * 0.0011 * bob * quiet, body.yaw + sx * 0.008, sway + sx * 0.005 + Math.sin(foot) * 0.0016 * bob * quiet, 'YXZ');
       camera.updateMatrixWorld();
 
-      wisp.u.power.value = 1;
+      wisp.u.power.value = 1; mood.white = mood.frost = 0;
       place.update(now, mood);
       const next = places.get(journey.index + 1);
       if (next?.object.visible) { next.room.u.orb.value = 9; next.room.u.fill.value = 0.02; wisp.lamp.intensity = 7; }
@@ -122,6 +124,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       renderer.toneMappingExposure = exposure;
       lens.u.clock.value = clock; lens.u.rain.value += (mood.rain - lens.u.rain.value) * (1 - Math.exp(-dt * 0.8)); lens.u.grade.value += (mood.grade - lens.u.grade.value) * (1 - Math.exp(-dt * 0.7));
       (lens.u.flash.value as THREE.Color).multiplyScalar(Math.exp(-dt * 7));
+      lens.u.white.value += (mood.white - lens.u.white.value) * (1 - Math.exp(-dt * 7)); lens.u.frost.value += (mood.frost - lens.u.frost.value) * (1 - Math.exp(-dt * 0.9));
       const shining = place.outside?.visible ? place.sun?.() : undefined;
       if (shining) api.rays(shining.direction, shining.power); else lens.u.rays.value = 0;
       lens.u.fresh.value = 0.05 + mood.sudden * 0.55; mood.sudden = 0;
@@ -148,6 +151,8 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
     },
     /** After a jump: the places before are gone, and the light is where it belongs. */
     jumped(journey: Journey): void { for (let i = 1; i <= journey.index; i++) settle(i); before.length = 0; portal.set(null); const at = origins[journey.index]!; wisp.jump(at.x, at.y + 1.5, at.z - 4.1); },
+    /** Fetches the pictures of the worlds that come later. */
+    fetchLater: () => fetchLater((texture) => { renderer.initTexture(texture); }),
     render(): void { lens.pipeline.render(); },
     /** How many of the picture's points are really drawn. The rest is worked out from the frames before. */
     get scale(): number { return scale; }, set scale(value: number) { scale = value; lens.picture.setResolutionScale(scale); },

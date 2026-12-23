@@ -1,6 +1,6 @@
 /**
  * What a picture really costs in each part of the walk, without the screen's speed limit hiding it.
- * node scripts/cost.ts [width] [height] [dpr]   ONLY=wave measures one moment. Run it alone.
+ * node scripts/cost.ts [width] [height] [dpr] ONLY=wave,night measures some of them. Run it alone.
  * 60 pictures a second leave 16.7 ms for each. Stay under 13, so the rest of the computer has room too.
  */
 import { chromium } from '@playwright/test';
@@ -26,8 +26,8 @@ const rows = await page.evaluate(async (only) => {
     out.push(`${name.padEnd(10)} ${each.toFixed(1).padStart(5)} ms per picture, of which processor ${work[count >> 1]!.toFixed(1)} ms, slowest ${work.at(-1)!.toFixed(1)} ms`);
     game.hold(false);
   };
-  const MOMENTS: [string, string, number, number?, number?][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125]];
-  for (const [name, chapter, story, z, yaw] of MOMENTS) if (!only || only === name) { await game.jump(chapter, story, z, yaw ?? 0); await measure(name); }
+  const MOMENTS: [string, string, number, number?, number?][] = [['room', 'room', 0, -1.1], ['evening', 'island', 3, -8], ['shore', 'island', 15, -34], ['receding', 'island', 28, -60], ['storm', 'island', 44, -90, 0.3], ['wave', 'island', 62, -125], ['blizzard', 'mountain', 8, -20], ['slide', 'mountain', 28.9, -60], ['night', 'mountain', 54, -112]];
+  for (const [name, chapter, story, z, yaw] of MOMENTS) if (!only || only.split(',').includes(name)) { await game.jump(chapter, story, z, yaw ?? 0); await measure(name); }
   return out;
 }, process.env.ONLY ?? '');
 console.log(`${width} x ${height} at ${dpr}\n${rows.join('\n')}`);

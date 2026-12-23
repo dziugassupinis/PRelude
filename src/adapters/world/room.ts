@@ -1,12 +1,12 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** One small, plain room. Every wall is its own slab, so it can come apart in a different way in every world. */
 import * as THREE from 'three/webgpu';
-import { attribute, texture, uniform, uv, vec2, vec3, float, normalMap, lights, positionLocal, mix, smoothstep, luminance } from 'three/tsl';
+import { attribute, texture, texture3D, uniform, uv, vec2, vec3, float, normalMap, lights, positionLocal, mix, smoothstep, luminance } from 'three/tsl';
 import { TUNING } from '../../core/tuning.ts';
 import type { Bounce } from './bounce.ts';
 import type { Surface } from './load.ts';
 import type { Portal } from './portal.ts';
-import type { Skylight } from './skylight.ts';
+import type { Sky } from './ambience.ts';
 
 const { half, length, height } = TUNING.room, { width: gapWide, height: gapTall } = TUNING.door, THICK = 0.14;
 type V = [number, number, number];
@@ -36,15 +36,17 @@ function panels(list: Panel[], origin: V, u: V, v: V, normal: V, bounce: Bounce)
   return geometry;
 }
 
-export interface RoomLook { readonly walls: Surface; readonly floor: Surface; readonly bounce: Bounce; readonly portal: Portal; readonly skylight: Skylight | null; readonly lamps: THREE.Light[] }
+export interface RoomLook { readonly walls: Surface; readonly floor: Surface; readonly bounce: Bounce; readonly portal: Portal; readonly skylight: Sky | null; readonly lamps: THREE.Light[]; /** Ice may grow in here. */ readonly frosty?: boolean }
 export function buildRoom(look: RoomLook, options: { door: boolean }) {
-  const object = new THREE.Group(), u = { strip: uniform(0), door: uniform(0), orb: uniform(0), fill: uniform(0.004), open: uniform(0), glow: uniform(GLOW.clone()), /** 1 while it is seen through a door. */ behind: uniform(0) };
+  const object = new THREE.Group(), u = { strip: uniform(0), door: uniform(0), orb: uniform(0), fill: uniform(0.004), open: uniform(0), /** 0 dry, 1 covered in ice. */ frost: uniform(0), glow: uniform(GLOW.clone()), /** 1 while it is seen through a door. */ behind: uniform(0) };
   const received = attribute('bounceStrip', 'vec3').mul(u.strip).add(attribute('bounceDoor', 'vec3').mul(u.door)).add(attribute('bounceOrb', 'vec3').mul(u.orb)).mul(u.glow).add(vec3(0.62, 0.78, 1).mul(u.fill));
 
   function skin(surface: Surface, metres: number, tint: THREE.Node, rough: [number, number], bump: number, colourful = 1): THREE.MeshStandardNodeMaterial {
-    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), arh = texture(surface.arh, at), scan = texture(surface.colour, at).rgb, albedo = mix(vec3(luminance(scan)), scan, colourful).mul(tint);
+    const material = new THREE.MeshStandardNodeMaterial(), at = uv().div(metres), arh = texture(surface.arh, at), scan = texture(surface.colour, at).rgb, dry = mix(vec3(luminance(scan)), scan, colourful).mul(tint);
+    // Ice grows in feathers, from many places at once.
+    const lump = (scale: number, layer: number) => texture3D(look.skylight.noise, vec3(uv().mul(scale), layer), 0), ice = look.frosty ? smoothstep(0, 0.2, u.frost.mul(1.5).sub(lump(0.16, 0.3).g.mul(0.75)).sub(lump(0.55, 0.6).b.mul(0.45)).sub(lump(1.9, 0.1).b.mul(0.22))).toVar() : null, albedo = ice ? mix(dry, vec3(0.74, 0.83, 0.93).mul(lump(2.6, 0.8).b.mul(0.35).add(0.78)), ice.mul(0.88)) : dry;
     material.colorNode = albedo;
-    material.roughnessNode = mix(float(rough[0]), float(rough[1]), arh.g);
+    material.roughnessNode = ice ? mix(mix(float(rough[0]), float(rough[1]), arh.g), float(0.38), ice) : mix(float(rough[0]), float(rough[1]), arh.g);
     material.normalNode = normalMap(texture(surface.normal, at), vec2(bump));
     material.aoNode = arh.r;
     const sky = look.skylight ? look.skylight.glow({ albedo, roughness: material.roughnessNode, ao: arh.r }).mul(u.open) : vec3(0);

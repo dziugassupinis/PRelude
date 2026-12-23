@@ -4,6 +4,9 @@ export interface Body { x: number; z: number; yaw: number; pitch: number; vx: nu
 export interface Wish { /** -1 back, 1 ahead. */ readonly ahead: number; /** -1 left, 1 right. */ readonly aside: number; readonly run?: boolean }
 /** Where someone may stand: takes a place and gives the nearest allowed one. */
 export type Bounds = (x: number, z: number) => readonly [number, number];
+export interface Spot { readonly x: number; readonly z: number }
+/** How a body walks here. */
+export interface Gait { readonly pace: number; readonly stride: number; readonly quickens: number }
 export const newBody = (): Body => ({ x: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, stride: 0 });
 
 /** Yaw 0 looks along -z, and turning right lowers it. */
@@ -19,8 +22,8 @@ function eased(from: number, wanted: number, allowed: number, dt: number): numbe
 }
 
 /** Moves the body and says whether a foot came down. `pace` is 1 for a walk and more for a run. */
-export function step(body: Body, wish: Wish, dt: number, bounds: Bounds, pace = 1): boolean {
-  const size = Math.hypot(wish.ahead, wish.aside), scale = size > 1 ? 1 / size : 1, { speed, quickens, stride } = TUNING.walk;
+export function step(body: Body, wish: Wish, dt: number, bounds: Bounds, pace = 1, gait: Gait = { pace: 1, ...TUNING.walk }): boolean {
+  const size = Math.hypot(wish.ahead, wish.aside), scale = size > 1 ? 1 / size : 1, { quickens, stride } = gait, speed = TUNING.walk.speed * gait.pace;
   const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw), ahead = wish.ahead * scale, aside = wish.aside * scale * 0.85;
   const wantX = (-sin * ahead + cos * aside) * speed * pace, wantZ = (-cos * ahead - sin * aside) * speed * pace, ease = 1 - Math.exp(-dt * quickens);
   body.vx += (wantX - body.vx) * ease; body.vz += (wantZ - body.vz) * ease;
@@ -32,6 +35,16 @@ export function step(body: Body, wish: Wish, dt: number, bounds: Bounds, pace = 
   // Whoever runs takes longer steps, not just faster ones.
   body.stride += moved / (stride * Math.max(0.6, moved / Math.max(dt, 1e-6) / speed) ** 0.7);
   return Math.floor(body.stride) > before;
+}
+
+/** Free to roam, but not to get lost: `wide` metres to both sides of the way, and through the door once it is open. */
+export function wayBounds(way: { pathX(z: number): number; wide(z: number): number }, pastDoor: () => boolean, door: Spot): Bounds {
+  const gap = TUNING.door.width / 2 - TUNING.walk.radius * 0.55;
+  return (x, z) => {
+    if (pastDoor() && Math.abs(x - door.x) < gap + 0.1 && z < door.z + 0.6) return [Math.max(door.x - gap, Math.min(door.x + gap, x)), Math.max(door.z - 1.2, z)];
+    const wide = way.wide(z), middle = way.pathX(z);
+    return [Math.max(middle - wide, Math.min(middle + wide, x)), Math.max(door.z + 0.42, Math.min(5, z))];
+  };
 }
 
 /** A closed box with a doorway in its far wall. The box reaches from z = 0 to -length. */

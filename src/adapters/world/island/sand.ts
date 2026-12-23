@@ -1,11 +1,12 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The ground: rippled dry sand, wet sand that mirrors the sky, stones on the seabed, puddles where the sea was. */
 import * as THREE from 'three/webgpu';
-import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, min, normalize, cameraViewMatrix, normalWorldGeometry, sin, fract, uv, hash, length, vec4, pow, mrt } from 'three/tsl';
+import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, normalize, cameraViewMatrix, normalWorldGeometry, sin, fract, hash, length, vec4, pow } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import type { Air } from './air.ts';
-import type { Shape } from './shape.ts';
+import type { Shape } from '../ground/shape.ts';
+import { buildPrints } from '../prints.ts';
 
 export interface SandLook { readonly ripples: Surface; readonly fine: Surface; readonly stony: Surface }
 export function buildSand(air: Air, shape: Shape, look: SandLook) {
@@ -34,23 +35,6 @@ export function buildSand(air: Air, shape: Shape, look: SandLook) {
   air.settle(material, { albedo, roughness, ao: mix(mix(wide.arh.r, stone.arh.r, stones), float(1), pool) });
   const mesh = new THREE.Mesh(geometry, material); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.name = 'sand';
 
-  // --- footprints: a dent with a soft rim, pressed into the last sixty steps ---
-  const COUNT = 60, prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.36, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial(), COUNT), born = new Float32Array(COUNT).fill(-1);
-  { const p = uv().sub(0.5).mul(2), heel = length(p.sub(vec2(0, -0.52)).mul(vec2(1.55, 2.3))), sole = length(p.sub(vec2(0.05, 0.3)).mul(vec2(1.2, 1.55))), shape = min(heel, sole), dent = smoothstep(0.98, 0.72, shape), rim = smoothstep(1.4, 1.02, shape).mul(dent.oneMinus()), m = prints.material;
-    const colour = mix(vec3(0.2, 0.155, 0.11), vec3(0.05, 0.045, 0.04), soaked);
-    air.settle(m, { albedo: colour, roughness: float(0.75), ao: float(0.6) });
-    m.transparent = true; m.depthWrite = false; m.opacityNode = dent.mul(0.62).add(rim.mul(0.14)); m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4;
-    m.mrtNode = mrt({ velocity: vec4(0) }); }
-  prints.frustumCulled = false; prints.count = COUNT; prints.receiveShadow = true; prints.renderOrder = 2;
-  const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), yaw = new THREE.Quaternion(), nowhere = new THREE.Matrix4().makeScale(0, 0, 0); let nextPrint = 0;
-  for (let i = 0; i < COUNT; i++) prints.setMatrixAt(i, nowhere);
-  return {
-    object: new THREE.Group().add(mesh, prints),
-    /** Leaves a footprint. */
-    press(x: number, y: number, z: number, heading: number, left: boolean, normalAt: THREE.Vector3): void {
-      const side = left ? -0.11 : 0.11, px = x + Math.cos(heading) * side, pz = z - Math.sin(heading) * side;
-      turn.setFromUnitVectors(up, normalAt).multiply(yaw.setFromAxisAngle(up, heading));
-      prints.setMatrixAt(nextPrint, matrix.compose(new THREE.Vector3(px, y + 0.006, pz), turn, new THREE.Vector3(left ? -1 : 1, 1, 1))); prints.instanceMatrix.needsUpdate = true; born[nextPrint] = 1; nextPrint = (nextPrint + 1) % COUNT;
-    },
-  };
+  const prints = buildPrints(air.settle, { colour: mix(vec3(0.2, 0.155, 0.11), vec3(0.05, 0.045, 0.04), soaked), dent: 0.62, edge: 0.14 });
+  return { object: new THREE.Group().add(mesh, prints.object), press: prints.press };
 }

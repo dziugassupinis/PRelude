@@ -58,6 +58,7 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
         puff(at, { loud: 0.75 * heavy, long: 0.34, tone: 900, to: 140, kind: 'lowpass', deep: true, side, echoes: 0.5 }); puff(at + 0.02, { loud: 0.2 * heavy, long: 1.5, rise: 0.06, tone: 2600, to: 700, sharp: 0.4, side, echoes: 0.3 });
         for (let i = 0; i < 14; i++) puff(at + 0.05 + chance() ** 2 * 1.1, { loud: 0.02 + chance() * 0.07, long: 0.02 + chance() * 0.04, tone: 700 + chance() * 2600, sharp: 3, side: side + chance() - 0.5, echoes: 0.4 }); return;
       }
+      if (what.kind !== 'thunder') return;
       // Thunder arrives after the light, and the far one has lost its sharp part on the way.
       const { far, side, size } = what, near = Math.max(0, 1 - far / 700), later = at + Math.min(2.4, far / 340), name = far < 160 ? 'thunder3' : `thunder${[6, 1, 5, 2, 4, 3][strikes++ % 6]!}`;
       play(name, later, (0.34 + 0.6 * near) * size, { rate: around(far < 160 ? 1 : 0.9, 0.05), tone: 900 + 15_000 * near ** 1.4, side: side * 0.6, echoes: 0, far: true });

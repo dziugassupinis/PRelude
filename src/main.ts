@@ -68,6 +68,7 @@ async function play(): Promise<void> {
     if (!paused) advance(Math.min(real, 0.05));
     world.render();
     screen.reach(journey.canOpen(world.situation(journey, body)), journey.index === 0 && journey.time > 1.6);
+    screen.teach(visit.stage === 'walking' ? visit.lessons.lesson : null);
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }
   }
@@ -87,6 +88,7 @@ async function play(): Promise<void> {
   screen.ready(); requestAnimationFrame(frame);
   setTimeout(() => { if (visit.stage === 'title') screen.title('on'); }, 900); setTimeout(() => { screen.hint(visit.stage === 'title'); }, 2300);
   if (bot) begin();
+  void world.fetchLater();
 }
 
 if (touch || !navigator.gpu) screen.plain(invitation);

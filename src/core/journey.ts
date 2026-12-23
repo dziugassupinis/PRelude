@@ -1,5 +1,5 @@
 import { CHAPTERS, type Chapter, type ChapterId } from './chapters.ts';
-import { islandHurry } from './island.ts';
+import { LANDS } from './lands.ts';
 import { TUNING } from './tuning.ts';
 
 export type Phase = 'inside' | 'unfolding' | 'outside';
@@ -36,8 +36,10 @@ export class Journey {
 
   get chapter(): Chapter { return CHAPTERS[this.index]!; }
   get next(): Chapter | null { return CHAPTERS[this.index + 1] ?? null; }
+  /** 0 while there is time, 1 when everyone would run. */
+  get hurry(): number { return this.phase === 'outside' && !this.opening ? LANDS[this.chapter.id]?.hurry(this.story) ?? 0 : 0; }
   /** Someone runs, or should. */
-  private hurried(now: Situation): boolean { return now.speed > TUNING.walk.speed * 1.15 || (this.chapter.id === 'island' && this.phase === 'outside' && islandHurry(this.story) > 0.5); }
+  private hurried(now: Situation): boolean { return now.speed > TUNING.walk.speed * 1.15 || this.hurry > 0.5; }
   /** Whether the door can be touched from here. */
   canOpen(now: Situation): boolean { return this.next !== null && !this.opening && !this.asked && now.facesDoor && now.toDoor < (this.hurried(now) ? TUNING.door.fast.reach : TUNING.door.reach) && (this.phase === 'outside' || this.chapter.unfolds === 0); }
 

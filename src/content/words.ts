@@ -4,6 +4,8 @@ export const WORDS = {
   /** Keys and what they do. A word without a key stands for itself. */
   keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Space', 'E', 'Click'], 'Open doors']],
   sound: { key: 'M', off: 'Sound is off', on: 'Sound is on' }, door: [['Space', 'E', 'Click'], 'Open the door'],
+  /** Shown during the walk, in the moment it helps. */
+  lessons: { move: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around']], run: [[['Shift'], 'Hold to run']] },
   /** What the name turns into, before the PR it ends with. */
   ask: ['please', 'review', 'my'],
   review: 'Review it on GitHub', share: 'Send your own', noPr: 'This one is waiting for a pull request.',
