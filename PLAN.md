@@ -46,8 +46,8 @@ now also shows how to walk and look around, and the beach says that Shift runs.
 |---|---|---|---|
 | Room | "PRelude", empty plaster room, light under the door | Single dry piano notes, creaking floor | 0:25 |
 | Island | The walls fall outwards. Evening sun, then a storm. The sea pulls back and uncovers a wreck and the way to the door. A giant wave rises behind it | Harp and warm strings, then surf, rain and thunder take over. Bars 5 to 23 | 1:15 |
-| Mountain | Frost, then the roof tears off. Blizzard, avalanche, then stars and northern lights above the clouds | Thin, glassy notes in howling wind, then only steps. Bars 15 to 19, an octave higher | 1:10 |
-| Moon | The walls drift away. Saturn rises, squids as big as whales glide overhead, jellyfish form a path. See-through, lit from inside | Slow, deep organ, muffled sounds, distant calls. Bars 24 to 31, the long low G that only the last room resolves | 1:20 |
+| Mountain | Frost, then the roof tears off. Blizzard, then an avalanche that takes the whole slope with it. When the white clears, a free ridge stands above the clouds, under stars and northern lights | Thin, glassy notes in howling wind, then only steps. Bars 15 to 19, an octave higher | 1:10 |
+| Moon | The walls drift away. Saturn rises, squids as big as whales glide overhead, jellyfish form a path and make way for the player. See-through, lit from inside | Slow, deep organ, muffled sounds, distant calls. Bars 24 to 31, the long low G that only the last room resolves | 1:20 |
 | End | The first room, full of light | The full piano recording | 0:20 |
 
 Whoever lingers: the weather urges them on, the light comes back for them, and at the limit the
