@@ -19,7 +19,7 @@ const feeling = (id: string, story: number): readonly [number, number] => { if (
 export function buildMusic(context: BaseAudioContext, samples: Samples, to: AudioNode) {
   let part: Part | null = null, bar: number | null = null, begins = 0, stand = context.createGain(), recording: AudioBufferSourceNode | null = null, asked = false, endClock = 0, rolling = false; stand.connect(to);
   // Small, a little hollow, and at the right ear: the way into the shell.
-  const shell = context.createGain(), hollow = context.createBiquadFilter(), thin = context.createBiquadFilter(), dull = context.createBiquadFilter(), ear = context.createStereoPanner(); hollow.type = 'peaking'; hollow.frequency.value = 620; hollow.Q.value = 1.6; hollow.gain.value = 7; thin.type = 'highpass'; thin.frequency.value = 210; dull.type = 'lowpass'; dull.frequency.value = 2300; ear.pan.value = 0.5; shell.gain.value = 1.5; shell.connect(thin).connect(hollow).connect(dull).connect(ear).connect(to);
+  const shell = context.createGain(), hollow = context.createBiquadFilter(), thin = context.createBiquadFilter(), dull = context.createBiquadFilter(), ear = context.createStereoPanner(); hollow.type = 'peaking'; hollow.frequency.value = 620; hollow.Q.value = 1.6; hollow.gain.value = 7; thin.type = 'highpass'; thin.frequency.value = 210; dull.type = 'lowpass'; dull.frequency.value = 2300; ear.pan.value = 0.5; shell.gain.value = 0.17; shell.connect(thin).connect(hollow).connect(dull).connect(ear).connect(to);
   let parked: number | null = null;
   const pipes = context.createPeriodicWave(new Float32Array(PIPES.length), new Float32Array(PIPES)), pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
   /** Two instruments nobody recorded, because they don't exist. */

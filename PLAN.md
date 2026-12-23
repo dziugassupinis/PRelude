@@ -4,7 +4,8 @@ A first-person walk of about 4:30, never more than five minutes, drawn with WebG
 like an art game. Only at the end does it turn out to be about a pull request.
 
 Status: all worlds are built, and the user has walked through all of them and likes the experience. After that walk the squids
-turned around (they swam arms first), and the jellyfish of the avenue can be touched.
+turned around (they swam arms first), the jellyfish of the avenue can be touched, a shell on the seabed can be picked up, and
+loose stones on the moon fly off when someone walks into them. The shell and the stones have not been played by a person yet.
 
 After the first walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a
 threshold any more. After the second walk the start screen explains every key, the full screen and the sound; the first door
@@ -18,7 +19,7 @@ now also shows how to walk and look around, and the beach says that Shift runs.
 - **Rooms that come apart.** Every door leads into a small, plain room. Then it opens up around
   the player, differently each time. Doors vanish behind the player while they look ahead.
 - **Walking:** WASD or arrow keys, Shift to run (under the wave the player runs without it), mouse to look, no automatic turning. No jumping, falling or
-  dying. Space, E or a click opens doors and touches the jellyfish. Big moments start by
+  dying. Space, E or a click opens doors, touches the jellyfish and picks up the shell. Big moments start by
   themselves.
 - **The same every time,** staged for the best picture. Only what can be seen is simulated.
 - **Realism:** free scans (Poly Haven, CC0), NASA pictures for the moon and Saturn, free recorded
@@ -76,13 +77,13 @@ ignored without missing anything, and never holds up the walk. Best first.
 | World | Idea | What it does |
 |---|---|---|
 | Moon | **Touch a jellyfish** (built) | It rings, and a ripple of light runs from animal to animal down the whole avenue. Each rings its own note of the chord |
-| Mountain | **Wipe the ice off the lens** | In the blizzard the view freezes over from the edges. One click wipes a clear streak with a squeaking glove, and it slowly grows back |
-| Island | **Lift a shell to the ear** | The storm goes quiet, and the first bars of Bach play from far inside. Let go, and the storm is back, louder |
-| Moon | **Kick a stone** | It leaves in a long, slow curve and doesn't come down for ten seconds |
+| Island | **Lift a shell to the ear** (built) | It lies where the sea has just left, and the light circles it. Lifted, time stops: the rain hangs in the air, a bolt stands in the sky, the storm goes quiet and the first bars of Bach play from inside. After 15 seconds, on a second press or when the player starts to run, the storm goes on, and the thunder of that bolt arrives |
+| Moon | **Kick a stone** (built) | No hint and no key. Pale stones lie in rows across the way, so everyone walks into one. It leaves in a long, slow curve and comes down after about nine seconds |
+| Mountain | **Fire a flare** (suggested) | In the thickest snow the light finds a signal pistol in a drift. One press, and a red light climbs through the storm. For a moment it shows how high the wall of snow above the player is. Then the wall comes down. Whoever walks past gets the avalanche anyway |
 | Mountain | **Shout** | Before the avalanche a call echoes from the other side, and the slope answers. It breaks a moment earlier than it would have |
 | Island | **Ring the ship's bell** | One stroke at the wreck, and lightning strikes the mast |
 
-The user turned down knocking on the first door. The ice, the shell and the stone are being discussed.
+The user turned down knocking on the first door and wiping the ice off the lens. The mountain still needs an idea.
 
 ## Open for the next parts
 

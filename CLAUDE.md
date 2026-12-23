@@ -36,6 +36,7 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
    plain page. Loading has a time limit (`PATIENCE` in `main.ts`).
 8. No way back, no falling, no dying, no timer, no skip button. Whoever lingers gets the light, then the door.
 9. Weather, light, sea, thunder and music follow one clock, the story. Don't give any of them its own.
+   The shell stops that clock (`journey.still`). What belongs to the player or the guiding light goes on.
 10. Silent until M is pressed, and no sound is downloaded before that.
 11. Everything is built and drawn once in `prepare()`, behind the spinner. Every lamp stays on stage, dark
     when not needed, because a different number of lamps makes the graphics card build everything again.

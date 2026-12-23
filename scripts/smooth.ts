@@ -22,9 +22,11 @@ await page.goto(`${server.resolvedUrls!.local[0]}?fixed`);
 await page.waitForSelector('body[data-ready]', { timeout: 45_000 });
 const ready = Date.now() - began;
 const said = await page.evaluate(async ([part, moment]) => {
-  type Game = { touch(): void; bot(on: boolean): void; begin(): void; jump(chapter: string, story: number, z?: number): Promise<void>; visit: { within: string | null; stage: string; journey: { chapter: { id: string }; phase: string; time: number; story: number; door: number }; body: { z: number } } };
+  type Game = { world: { renderer: { backend: { device: GPUDevice } } }; touch(): void; bot(on: boolean): void; begin(): void; jump(chapter: string, story: number, z?: number): Promise<void>; visit: { within: string | null; stage: string; journey: { chapter: { id: string }; phase: string; time: number; story: number; door: number }; body: { z: number } } };
   const { game, labels } = window as unknown as { game: Game; labels: string[] }, { journey, body } = game.visit;
   const FROM: Record<string, [string, number, number?]> = { island: ['island', 0], storm: ['island', 40, -88], mountain: ['mountain', 0], night: ['mountain', 32, -72], moon: ['moon', 0], sky: ['moon', 34, -70] }, own = moment.split(','), from: [string, number, number?] | undefined = moment ? [own[0]!, Number(own[1]), Number(own[2])] : FROM[part]; if (from) await game.jump(...from);
+  // The jump leaves a lot of work behind. A player never sees that, so it is finished first.
+  await game.world.renderer.backend.device.queue.onSubmittedWorkDone(); await new Promise((done) => { setTimeout(done, 700); });
   /** Each part ends a little after the next one begins. */
   const past = (chapter: string, z: number) => journey.chapter.id === chapter && journey.phase === 'outside' && body.z < z, OVER: Record<string, () => boolean> = { start: () => past('island', -24), island: () => past('island', -100), storm: () => past('mountain', -12), mountain: () => past('mountain', -76), night: () => past('moon', -12), moon: () => past('moon', -74) };
   labels.length = 0; game.bot(true); game.begin(); let picked = false;

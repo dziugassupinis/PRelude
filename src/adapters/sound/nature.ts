@@ -70,7 +70,7 @@ export function buildNature(context: BaseAudioContext, samples: Samples, to: Aud
       else if (id === 'end') now = {};
       else { now = id === 'island' ? island(story, body, gust) : id === 'mountain' ? mountain(story, body, gust) : moon(); open = phase === 'inside' ? 0 : smooth(1.1, 2.5, since) * (id === 'moon' ? 0.5 : 1); level = mix(id === 'mountain' ? 0.42 : 0.3, 1, phase === 'inside' ? 0 : smooth(1.1, 2.5, since)); if (door > 0) open *= 1 - 0.06 * door; }
       // With the shell at the ear the storm is far away, behind a wall.
-      open *= (1 - still) ** 2; level *= 1 - 0.86 * still; glide(inside.gain, still * (0.11 + 0.05 * Math.sin(clock * 0.8)), 0.3);
+      open *= (1 - still) ** 2; level *= 1 - 0.95 * still; glide(inside.gain, still * (0.05 + 0.022 * Math.sin(clock * 0.8)), 0.3);
       if (leaving > 0) { open = Math.max(open, 0.55 * leaving ** 2); level = Math.max(level, 0.62 * leaving); }
       glide(outside.gain, level); glide(walls.frequency, 260 * (19_000 / 260) ** open, 0.09);
       for (const [name, one] of beds) { const [gain, tone, side = 0] = now[name] ?? [0], [before, tuned] = old[name] ?? [0]; glide(one.gain.gain, mix(gain, Math.max(gain, before), leaving)); const pitch = before * leaving > gain ? tuned : tone; if (pitch) glide(one.tone.frequency, pitch, 0.3); glide(one.side.pan, Math.max(-0.7, Math.min(0.7, side))); }
