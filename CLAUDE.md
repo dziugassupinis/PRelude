@@ -10,7 +10,8 @@ Read `PLAN.md` for the agreed design and `README.md` for the layout and recipes.
   Don't start two browser test runs at once: both rebuild `dist/`.
 - `scripts/sheet.sh evening slide squid`: after every change to the look, with `pnpm dev` running.
   Then look at `shots/sheet.png`. The moments are listed in `scripts/look.ts`.
-- `node scripts/cost.ts`: after every change to a world. A picture may take 13 ms at most on the M2 Max.
+- `node scripts/cost.ts`: after every change to a world. The graphics card may take 10 ms at most for a picture on the M2 Max.
+  `AGAINST=<folder>` measures an older copy of the game right before and after, `SCALE=0.6` what a slower computer gets.
 - `node scripts/smooth.ts start|island|storm|mountain|night|moon|sky`: after every change to what is loaded or shown, for the parts it touches.
   Both lists have to be empty.
 - `node scripts/seams.ts`: after every change to doors, bounds or walking. Prints the biggest jump of the eye and the door

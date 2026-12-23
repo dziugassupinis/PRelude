@@ -1,6 +1,18 @@
 # Better water and weather: research and order of work
 
-Researched on 23 December 2026. Nothing here is built yet. Read `CLAUDE.md` first: its rules hold for all of this.
+Researched on 23 December 2026. What is built so far stands under "Progress". Read `CLAUDE.md` first: its rules hold for all of this.
+
+## Progress
+
+The user's conditions: story, route, length, controls and ending stay as they are. Constant 60 pictures a second on the M2 Max, at most 10 ms on the card.
+Every simulation has a smaller size for slower computers. A step that doesn't look clearly better, or costs too much, is left out. No push.
+
+Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`). The state before is commit `af85e58`.
+
+- [x] **0. Measure better.** `scripts/cost.ts` uses `GPUTimer` with a limit of 10 ms. It leaves out the first 45 pictures after a jump, because the card has to wake up,
+  and shows the middle value of 90. `AGAINST=<folder>` measures an old copy right before and after the new one. Before the work: room 4.6, evening 7.4, shore 6.8,
+  receding 6.7, still 6.7, storm 6.9, wave 7.0, blizzard 3.7, slide 7.3, night 4.9, lights 5.0, drift 3.8, squids 4.3, avenue 4.3 ms.
+  Learned: `scripts/look.ts` didn't know `shore` and `storm` and silently photographed the moment before. Unknown names are an error now.
 
 ## How much room there is
 
