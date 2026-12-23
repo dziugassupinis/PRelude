@@ -3,7 +3,8 @@ export const WORDS = {
   begin: 'Click to begin', full: ['Opens in full screen. Press', 'Esc', 'to leave it.'], paused: 'Paused', goOn: 'Click to continue',
   /** Keys and what they do. A word without a key stands for itself. */
   keys: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Space', 'E', 'Click'], 'Open doors']],
-  sound: { key: 'M', off: 'Sound is off', on: 'Sound is on' }, door: [['Space', 'E', 'Click'], 'Open the door'],
+  sound: { key: 'M', off: 'Sound is off', on: 'Sound is on' }, /** What can be done right here. */
+  within: { door: [['Space', 'E', 'Click'], 'Open the door'], friend: [['Space', 'E', 'Click'], 'Touch'] },
   /** Shown during the walk, in the moment it helps. */
   lessons: { move: [[['W', 'A', 'S', 'D'], 'Walk'], [['Mouse'], 'Look around']], run: [[['Shift'], 'Hold to run']] },
   /** What the name turns into, before the PR it ends with. */

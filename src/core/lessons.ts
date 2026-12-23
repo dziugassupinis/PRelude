@@ -10,6 +10,12 @@ export class Lessons {
   lesson: Lesson | null = null;
   private shown = 0; private walked = 0; private turned = 0; private ran = 0; private yaw = 0; private readonly learned = new Set<Lesson>();
 
+  private offered = 0; private touched = false;
+  /** Whether to say how to touch: while something is near, until it was done once or read for long enough. */
+  offer(dt: number, near: boolean): boolean { if (near) this.offered += dt; return near && !this.touched && this.offered < TUNING.touch.shown; }
+  /** The player knows now. */
+  touch(): void { this.touched = true; }
+
   update(dt: number, journey: Journey, body: Body, running: boolean): void {
     const speed = Math.hypot(body.vx, body.vz), { least, most } = TUNING.lessons;
     if (journey.index === 0) { this.walked += speed * dt; this.turned += Math.abs(body.yaw - this.yaw); }

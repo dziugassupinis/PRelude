@@ -1,5 +1,5 @@
 /** Plays the score a moment ahead of time, so the notes stay even when the picture is busy. */
-import { arrange, BAR, nextBar, partAt, type Part, type Tone } from '../../core/score.ts';
+import { arrange, BAR, BARS, nextBar, partAt, type Part, type Tone } from '../../core/score.ts';
 import type { Journey } from '../../core/journey.ts';
 import { islandWeather } from '../../core/island.ts';
 import { moonSky } from '../../core/moon.ts';
@@ -42,6 +42,8 @@ export function buildMusic(context: BaseAudioContext, samples: Samples, to: Audi
   function hush(seconds: number): void { const old = stand; old.gain.setTargetAtTime(0, context.currentTime, seconds / 3); setTimeout(() => old.disconnect(), seconds * 2500 + 500); stand = context.createGain(); stand.connect(to); }
 
   return {
+    /** The chord of this bar, or the long one the moon begins with. */
+    chord: () => BARS[bar ?? 23]!,
     update(dt: number, journey: Journey): void {
       const { chapter: { id }, phase, since, story, time, opening, sealed } = journey, now = context.currentTime, wanted = partAt(id, { phase, since, story, time, opening });
       if (wanted === null && part !== null) { hush(opening ? 2.6 : 1.2); part = bar = null; }

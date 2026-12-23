@@ -28,6 +28,7 @@ async function play(): Promise<void> {
     for (const event of events) {
       if (event.type === 'step') { world.step(journey, body); ears.step(world.ground(journey, body)); continue; }
       if (event.type === 'revealed') { document.exitPointerLock?.(); screen.stage('revealed'); screen.title('on'); setTimeout(() => { screen.reveal(visit.invitation); }, 2600); continue; }
+      if (event.type === 'touched') { world.touched(journey, event.which); continue; }
       world.react(event, journey, body); ears.react(event);
     }
   }
@@ -67,7 +68,7 @@ async function play(): Promise<void> {
     const real = (now - last) / 1000; last = now;
     if (!paused) advance(Math.min(real, 0.05));
     world.render();
-    screen.reach(journey.canOpen(world.situation(journey, body)), journey.index === 0 && journey.time > 1.6);
+    const { within } = visit, offered = visit.lessons.offer(paused ? 0 : real, within === 'friend'); screen.reach(within, within === 'door' ? journey.index === 0 && journey.time > 1.6 : offered);
     screen.teach(visit.stage === 'walking' ? visit.lessons.lesson : null);
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
     if (++frames === 60) { document.body.dataset.fps = (60_000 / (now - counted)).toFixed(0); frames = 0; counted = now; }

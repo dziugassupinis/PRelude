@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { MOON, groundAt, moonBounds, moonProgress, moonSky, pathX } from '../../../core/moon.ts';
 import { mix, smooth } from '../../../core/noise.ts';
+import { reachable } from '../../../core/ripple.ts';
 import { TUNING } from '../../../core/tuning.ts';
 import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
@@ -67,7 +68,7 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
     update({ dt, journey, body, camera, origin, tell }, mood) {
       const { story, since, phase } = journey, now = moonSky(story), opened = phase !== 'inside', eye = surfaceAt(body.x, body.z) + TUNING.walk.eye, open = opened ? smooth(0.6, 3.4, since) : 0, jumped = Math.abs(story - last) > 1; last = story;
       air.u.clock.value += dt; sky.u.clock.value += dt; (air.u.origin.value as THREE.Vector3).copy(origin);
-      sky.rise(now.saturn); sky.update(camera.position); squids.update(dt, now.squids, jumped); jellies.update(dt, now, jumped, body); shine(body.x, eye, body.z - 5);
+      sky.rise(now.saturn); sky.update(camera.position); squids.update(dt, now.squids, jumped); const reached = jellies.update(dt, now, jumped, body); shine(body.x, eye, body.z - 5);
 
       // Hard sun from the right, and Saturn, whose light is wide and golden.
       const golden = now.saturn, { u } = air.sky; air.sun.intensity = 3.1 * open; air.sun.shadow.autoUpdate = opened; air.follow(origin.x + body.x - Math.sin(body.yaw) * 7, origin.y + eye - 1.6, origin.z + body.z - Math.cos(body.yaw) * 7);
@@ -79,8 +80,9 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
       const sideOf = (at: THREE.Vector3) => { const dx = at.x - body.x, dz = at.z - body.z; return (dx * Math.cos(body.yaw) - dz * Math.sin(body.yaw)) / (Math.hypot(dx, dz) + 0.01); };
       if (!jumped && phase === 'outside') {
         for (const [i, one] of squids.all.entries()) for (const when of [0.06, 0.4, 0.74]) { const name = `call ${i} ${when}`; if (now.squids > one.late + when * 0.8 && !told.has(name)) { told.add(name); tell({ kind: 'call', far: one.mesh.position.distanceTo(eyes.set(body.x, eye, body.z)), side: sideOf(one.mesh.position) * 0.7, size: one.size / 1.5 }); } }
-        for (const [i, one] of jellies.all.entries()) if (one.lined > 0.97 && !told.has(`chime ${i}`)) { told.add(`chime ${i}`); if (i % 2 === 0) tell({ kind: 'chime', side: sideOf(one.now) * 0.8, which: i / 2 }); }
+        for (const [i, one] of jellies.all.entries()) if (one.lined > 0.97 && !told.has(`chime ${i}`)) { told.add(`chime ${i}`); if (i % 2 === 0) tell({ kind: 'chime', side: sideOf(one.now) * 0.8, which: i / 2, loud: 0.4 }); }
       }
+      for (const { which, order } of reached) tell({ kind: 'chime', side: sideOf(jellies.all[which]!.now) * 0.8, which: order, loud: order === 0 ? 1 : 0.42 - order * 0.004 });
       shake *= Math.exp(-dt * 2.6); dust.float(opened ? since : 0);
 
       idle = lingering(idle, dt, Math.hypot(body.vx, body.vz), phase === 'outside');
@@ -89,6 +91,8 @@ export async function buildMoon({ walls, floor, bounce, portal, wisp, halo, brea
       Object.assign(mood, { exposure: mix(1.05, 1.3, open), adapts: 2, rain: 0, grade: 0.05, wisp: light, hurry: 1, shake, white: 0, frost: 0 });
     },
     step(body, left) { if (surfaceAt(body.x, body.z) !== 0) dust.press(body.x, body.z, body.yaw, left, groundAt); },
+    friend: (body) => reachable(body, surfaceAt(body.x, body.z) + TUNING.walk.eye, jellies.all.map(({ now }) => now)),
+    touched(which) { jellies.touch(which); },
     summon(body) { const z = Math.max(MOON.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     dispose() { air.sun.intensity = 0; air.sun.shadow.autoUpdate = false; release(object, [wide, near].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },
   };

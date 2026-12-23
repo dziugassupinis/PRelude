@@ -3,8 +3,8 @@
 A first-person walk of about 4:30, never more than five minutes, drawn with WebGPU. It looks
 like an art game. Only at the end does it turn out to be about a pull request.
 
-Status: all worlds are built. The user has walked through the first part twice, up to the island. The mountain, the moon and
-the hints during the walk are new and have not been played by a person yet.
+Status: all worlds are built, and the user has walked through all of them and likes the experience. After that walk the squids
+turned around (they swam arms first), and the jellyfish of the avenue can be touched.
 
 After the first walk the doors became dark green, walking faster, the wave makes the player run, and nothing jumps at a
 threshold any more. After the second walk the start screen explains every key, the full screen and the sound; the first door
@@ -18,7 +18,7 @@ now also shows how to walk and look around, and the beach says that Shift runs.
 - **Rooms that come apart.** Every door leads into a small, plain room. Then it opens up around
   the player, differently each time. Doors vanish behind the player while they look ahead.
 - **Walking:** WASD or arrow keys, Shift to run (under the wave the player runs without it), mouse to look, no automatic turning. No jumping, falling or
-  dying. Space or a click opens doors, the only thing to interact with. Big moments start by
+  dying. Space, E or a click opens doors and touches the jellyfish. Big moments start by
   themselves.
 - **The same every time,** staged for the best picture. Only what can be seen is simulated.
 - **Realism:** free scans (Poly Haven, CC0), NASA pictures for the moon and Saturn, free recorded
@@ -64,8 +64,8 @@ door comes to them. No visible timer.
 ## Steps
 
 1. [x] **First part:** room, door, island, storm, wreck, wave, end room. Played twice.
-2. [x] **Mountain.** Waits for the user's walk.
-3. [x] **Moon.** Waits for the user's walk.
+2. [x] **Mountain.** Played.
+3. [x] **Moon.** Played.
 4. [ ] **Everything together:** balance after that walk, one interaction per world, link preview, publishing.
 
 ## Ideas: something to do in every world
@@ -75,13 +75,14 @@ ignored without missing anything, and never holds up the walk. Best first.
 
 | World | Idea | What it does |
 |---|---|---|
-| Moon | **Touch a jellyfish** | It rings, and a ripple of light runs from animal to animal down the whole avenue. Each rings its own note of the chord |
+| Moon | **Touch a jellyfish** (built) | It rings, and a ripple of light runs from animal to animal down the whole avenue. Each rings its own note of the chord |
 | Mountain | **Wipe the ice off the lens** | In the blizzard the view freezes over from the edges. One click wipes a clear streak with a squeaking glove, and it slowly grows back |
 | Island | **Lift a shell to the ear** | The storm goes quiet, and the first bars of Bach play from far inside. Let go, and the storm is back, louder |
 | Moon | **Kick a stone** | It leaves in a long, slow curve and doesn't come down for ten seconds |
 | Mountain | **Shout** | Before the avalanche a call echoes from the other side, and the slope answers. It breaks a moment earlier than it would have |
 | Island | **Ring the ship's bell** | One stroke at the wreck, and lightning strikes the mast |
-| First room | **Knock on the door** | Something knocks back |
+
+The user turned down knocking on the first door. The ice, the shell and the stone are being discussed.
 
 ## Open for the next parts
 

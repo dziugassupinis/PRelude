@@ -24,6 +24,7 @@ export interface Place {
   update(now: Moment, mood: Mood): void;
   /** Work for the graphics card before the picture is drawn. */ prepare?(renderer: THREE.WebGPURenderer, now: Moment): void;
   /** A foot came down. */ step?(body: Body, left: boolean): void;
+  /** What floats within reach. */ friend?(body: Body): number | null; /** The player touched it. */ touched?(which: number): void;
   /** Brings the door to someone who lingers. */ summon?(body: Body): void;
   /** The sun, for its rays in the lens. */ sun?(): { direction: THREE.Vector3; power: number };
   /** The player is gone for good: lamps out, memory back. */ dispose(): void;

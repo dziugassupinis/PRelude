@@ -12,5 +12,7 @@ export const TUNING = {
   catchUp: 3.2,
   /** Seconds before the first hint, and how long one stays at least and at most. */
   lessons: { after: 1.2, least: 3.5, most: 9 },
+  /** Touching something alive: metres, how far off the middle of the view in radians, seconds until the next one, how fast the light runs on in metres per second, and how long the hint stays. */
+  touch: { reach: 6.5, aside: 0.6, again: 0.45, speed: 17, shown: 8 },
   text: { why: 120 },
 } as const;

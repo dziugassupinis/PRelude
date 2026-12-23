@@ -64,7 +64,7 @@ export function buildSquids(air: MoonAir) {
     const mesh = new THREE.Mesh(geometry, material); mesh.scale.setScalar(size); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.name = 'squid'; trace(mesh); object.add(mesh);
     return { mesh, u, late, size, tint, curve: new THREE.CatmullRomCurve3(path.map((one) => new THREE.Vector3(...one)), false, 'centripetal') };
   });
-  const ahead = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), look = new THREE.Matrix4(), turn = new THREE.Quaternion();
+  const ahead = new THREE.Vector3(), middle = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), look = new THREE.Matrix4(), turn = new THREE.Quaternion();
   return {
     object, all,
     /** `far` goes from 0 to 1 along the whole way. */
@@ -73,7 +73,7 @@ export function buildSquids(air: MoonAir) {
       for (const { mesh, u, late, curve } of all) {
         const t = Math.max(0, Math.min(0.999, (far - late) / 0.8)); mesh.visible = far > late; u.power.value = smooth(0, 0.08, t) * 0.8; u.beat.value = smooth(0.1, 0.3, t);
         curve.getPoint(t, mesh.position); const drift = smooth(0.9, 1, t) * 14; mesh.position.x += Math.sin(clock.value * 0.11 + late * 40) * drift; mesh.position.y += Math.sin(clock.value * 0.17 + late * 20) * (0.6 + drift * 0.4);
-        curve.getTangent(Math.min(0.99, t), ahead); look.lookAt(ahead, new THREE.Vector3(), up); turn.setFromRotationMatrix(look); if (mesh.userData.turned && !jumped) mesh.quaternion.slerp(turn, Math.min(1, dt * 0.9)); else { mesh.quaternion.copy(turn); mesh.userData.turned = true; }
+        curve.getTangent(Math.min(0.99, t), ahead); /* Pointed end first, the arms trail behind. The body is built along -z. */ look.lookAt(middle, ahead, up); turn.setFromRotationMatrix(look); if (mesh.userData.turned && !jumped) mesh.quaternion.slerp(turn, Math.min(1, dt * 0.9)); else { mesh.quaternion.copy(turn); mesh.userData.turned = true; }
       }
     },
   };

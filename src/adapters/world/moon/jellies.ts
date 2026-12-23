@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, uniform, uniformArray, attribute, instanceIndex, vec2, vec3, vec4, float, sin, cos, mix, smoothstep, pow, abs, exp, normalize, cross, varying, positionViewDirection, positionView, positionPrevious, dFdx, dFdy } from 'three/tsl';
 import { CRATERS, MOON, groundAt, pathX, type MoonSky } from '../../../core/moon.ts';
 import { mix as blend, smooth } from '../../../core/noise.ts';
+import { Ripples } from '../../../core/ripple.ts';
 import { chance } from '../../time/luck.ts';
 import { trace } from '../glowing.ts';
 import type { MoonAir } from './air.ts';
@@ -30,9 +31,9 @@ export function buildJellies(air: MoonAir) {
   // Each keeps its own ways: where it comes from, how it wanders, and its place beside the path.
   const rows = COUNT / 2, all = Array.from({ length: COUNT }, (_, i) => {
     const [cx, cz, wide] = CRATERS[i % 5 < 3 ? 0 : i % 5 === 3 ? 1 : 3]!, a = chance() * Math.PI * 2, r = Math.sqrt(chance()) * wide * 0.72, side = i % 2 ? 1 : -1, row = Math.floor(i / 2), z = blend(-86, MOON.door.z + 2.4, row / (rows - 1)), near = row / (rows - 1);
-    const lane = new THREE.Vector3(pathX(z) + side * (blend(3.5, 2.15, near) + (row % 3) * 0.35), 0, z); lane.y = groundAt(lane.x, z) + 1.9 + (row % 2) * 0.75 + near * 0.5;
-    return { home: new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r), high: 5 + chance() ** 1.6 * 24, lane, size: 0.42 + chance() ** 2 * 1.25, small: 0.36 + chance() * 0.16, wakes: chance(), turns: chance() * Math.PI * 2, joins: (1 - near) * 0.42 + chance() * 0.16, rate: 0.75 + chance() * 0.4, beat: chance() * Math.PI * 2, tint: TINTS[Math.floor(chance() ** 1.3 * TINTS.length)]!, now: new THREE.Vector3(), speed: new THREE.Vector3(), glow: 0, /** 1 at its place beside the way. */ lined: 0 };
-  });
+    const lane = new THREE.Vector3(pathX(z) + side * (blend(2.9, 2.05, near) + (row % 3) * 0.25), 0, z); lane.y = groundAt(lane.x, z) + 1.9 + (row % 2) * 0.75 + near * 0.5;
+    return { home: new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r), high: 5 + chance() ** 1.6 * 24, lane, size: 0.42 + chance() ** 2 * 1.25, small: 0.36 + chance() * 0.16, wakes: chance(), turns: chance() * Math.PI * 2, joins: (1 - near) * 0.42 + chance() * 0.16, rate: 0.75 + chance() * 0.4, beat: chance() * Math.PI * 2, tint: TINTS[Math.floor(chance() ** 1.3 * TINTS.length)]!, now: new THREE.Vector3(), speed: new THREE.Vector3(), glow: 0, /** 1 at its place beside the way. */ lined: 0, /** 1 when the light reaches it, then less and less. */ flash: 0 };
+  }), ripples = new Ripples(all.map((one) => one.lane));
 
   const geometry = body(), limb = attribute('limb', 'vec4'), p = attribute('position', 'vec3'), l = limb.x, part = limb.y, is = (n: number) => abs(part.sub(n)).lessThan(0.5);
   /** Where a point of the body is, for a given beat of the heart. */
@@ -62,26 +63,29 @@ export function buildJellies(air: MoonAir) {
     return vec4(light.mul(tone.w), thick.mul(tone.w.clamp(0, 1)));
   })();
   const object = new THREE.Mesh(geometry, material); object.count = COUNT; object.frustumCulled = false; object.renderOrder = 6; object.name = 'jellyfish'; trace(object);
+  /** How many shine from a touch right now. For tests. */ object.userData.lit = () => all.filter(({ flash }) => flash > 0.02).length;
   const free = new THREE.Vector3(), goal = new THREE.Vector3(), lean = new THREE.Vector3(); let clock = 0, fresh = true;
 
   return {
     object, all,
-    update(dt: number, sky: MoonSky, jumped: boolean, body: { readonly x: number; readonly z: number }): void {
-      clock += dt; if (jumped) fresh = true; wave.value = sky.path * 0.8;
+    /** Light runs from this one through the whole avenue. */ touch(which: number): void { ripples.start(which); },
+    /** Gives the animals that the light reached. */
+    update(dt: number, sky: MoonSky, jumped: boolean, body: { readonly x: number; readonly z: number }): { which: number; order: number }[] {
+      clock += dt; if (jumped) fresh = true; wave.value = sky.path * 0.8; const reached = ripples.update(dt).filter(({ which }) => all[which]!.lined > 0.5); for (const { which, order } of reached) all[which]!.flash = Math.max(all[which]!.flash, 1 - order * 0.008);
       for (const [i, one] of all.entries()) {
         const awake = smooth(one.wakes * 0.6, one.wakes * 0.6 + 0.4, sky.jellies), lined = smooth(one.joins, one.joins + 0.42, sky.path), t = clock * 0.05 + one.turns, floor = groundAt(one.home.x, one.home.z);
         free.set(one.home.x + Math.sin(t * 2.1) * 7 + Math.sin(t * 5.3) * 1.6, floor - 3 + awake * (one.high + 3) + Math.sin(t * 6.1) * 1.2, one.home.z + Math.cos(t * 1.7) * 7 + Math.cos(t * 4.7) * 1.6);
         goal.copy(one.lane); goal.x += Math.sin(t * 7.3) * 0.16; goal.y += Math.sin(t * 9.1) * 0.2 + Math.sin(lined * Math.PI) * 5; free.lerp(goal, lined);
         // They make way for whoever comes close, and rise a little.
-        { const side = Math.sign(one.lane.x - pathX(one.lane.z)), dx = free.x - body.x + side * 0.5, dz = free.z - body.z, away = Math.hypot(dx, dz) + 0.001, room = away > 3 ? 0 : (3 - away) * smooth(8, 4.5, free.y - groundAt(free.x, free.z)); free.x += dx / away * room; free.z += dz / away * room * 0.6; free.y += room * 0.35; }
+        { const side = Math.sign(one.lane.x - pathX(one.lane.z)), dx = free.x - body.x + side * 0.5, dz = free.z - body.z, away = Math.hypot(dx, dz) + 0.001, room = away > 2.3 ? 0 : (2.3 - away) * smooth(8, 4.5, free.y - groundAt(free.x, free.z)); free.x += dx / away * room; free.z += dz / away * room * 0.6; free.y += room * 0.35; }
         was[i]!.copy(at[i]!); wasUp[i]!.copy(up[i]!);
-        one.beat += dt * one.rate * 2 * (1 + Math.sin(lined * Math.PI) * 0.7); free.y -= Math.cos(one.beat) * 0.13 * one.size;
+        one.beat += dt * one.rate * 2 * (1 + Math.sin(lined * Math.PI) * 0.7 + one.flash * 2.2); one.flash *= Math.exp(-dt * 1.5); free.y += (one.flash - one.flash ** 4) * 0.7; free.y -= Math.cos(one.beat) * 0.13 * one.size;
         if (fresh) one.speed.set(0, 0, 0); else if (dt > 0) one.speed.lerp(lean.subVectors(free, one.now).divideScalar(dt), Math.min(1, dt * 1.5));
         one.now.copy(free); one.lined = lined; lean.copy(one.speed).multiplyScalar(0.3); lean.y = Math.max(0, lean.y * 0.4) + 1; lean.normalize();
-        at[i]!.set(free.x, free.y, free.z, blend(one.size, one.small, lined)); up[i]!.set(lean.x, lean.y, lean.z, one.beat); one.glow = awake * blend(0.85, 1.25, lined); tint[i]!.set(...one.tint, one.glow);
+        at[i]!.set(free.x, free.y, free.z, blend(one.size, one.small, lined)); up[i]!.set(lean.x, lean.y, lean.z, one.beat); one.glow = awake * blend(0.85, 1.25, lined) * (1 + one.flash * 2.6); tint[i]!.set(...one.tint, one.glow);
         if (fresh) { was[i]!.copy(at[i]!); wasUp[i]!.copy(up[i]!); }
       }
-      fresh = false;
+      fresh = false; return reached;
     },
   };
 }

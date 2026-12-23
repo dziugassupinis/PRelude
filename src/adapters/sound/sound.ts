@@ -19,7 +19,7 @@ export function buildDesk(context: BaseAudioContext) {
   // Close walls indoors, open air outside. Whatever sounds is sent to both, and the place decides.
   sends.connect(toSmall).connect(small).connect(master); sends.connect(toLarge).connect(large).connect(master); toSmall.gain.value = 0.5; toLarge.gain.value = 0;
   tune.connect(master); tune.connect(tuneEcho).connect(sends); tuneEcho.gain.value = 0.35; direct.connect(master);
-  const samples = buildSamples(context), nature: Nature = buildNature(context, samples, direct), events: Events = buildEvents(context, samples, direct, sends, nature.outdoors), music: Music = buildMusic(context, samples, tune);
+  const samples = buildSamples(context), nature: Nature = buildNature(context, samples, direct), events: Events = buildEvents(context, samples, direct, sends, nature.outdoors, () => music.chord()), music: Music = buildMusic(context, samples, tune);
   return {
     master, samples, events,
     async load(): Promise<void> { await Promise.all([samples.loadNotes(), samples.loadAll(NATURE).then(() => { nature.begin(); })]); },

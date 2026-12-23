@@ -5,9 +5,9 @@ import { TUNING } from '../core/tuning.ts';
 import { look, newBody, step, type Body, type Bounds, type Gait, type Wish } from '../core/walk.ts';
 
 export type Stage = 'title' | 'walking' | 'paused' | 'revealed';
-export type VisitEvent = JourneyEvent | { type: 'step' } | { type: 'revealed' };
+export type VisitEvent = JourneyEvent | { type: 'step' } | { type: 'revealed' } | { type: 'touched'; /** Which of the animals. */ which: number };
 /** What the visit has to know about the world. */
-export interface Surroundings { situation(journey: Journey, body: Body): Situation; bounds(journey: Journey): Bounds }
+export interface Surroundings { situation(journey: Journey, body: Body): Situation; bounds(journey: Journey): Bounds; /** The animal within reach, if there is one. */ friend(journey: Journey, body: Body): number | null }
 
 /** One visit: the title, the walk, and the pull request at its end. */
 export class Visit {
@@ -17,13 +17,22 @@ export class Visit {
   readonly lessons = new Lessons();
   readonly invitation: Invitation | null;
   private readonly around: Surroundings;
+  /** Seconds until something can be touched again. */ private rest = 0;
   constructor(invitation: Invitation | null, around: Surroundings) { this.invitation = invitation; this.around = around; }
 
   start(): void { if (this.stage === 'title') this.stage = 'walking'; }
   pause(): void { if (this.stage === 'walking') this.stage = 'paused'; }
   resume(): void { if (this.stage === 'paused') this.stage = 'walking'; }
   look(right: number, down: number): void { if (this.stage === 'walking') look(this.body, right, down); }
-  touch(): VisitEvent[] { return this.stage === 'walking' ? this.journey.touch(this.around.situation(this.journey, this.body)) : []; }
+  /** What a touch would do from here. Doors come first. */
+  get within(): 'door' | 'friend' | null { if (this.stage !== 'walking') return null; const { journey, body, around } = this; return journey.canOpen(around.situation(journey, body)) ? 'door' : !journey.opening && around.friend(journey, body) !== null ? 'friend' : null; }
+  /** Opens a door, or touches what floats beside the way. */
+  touch(): VisitEvent[] {
+    if (this.stage !== 'walking') return [];
+    const { journey, body, around } = this, opened = journey.touch(around.situation(journey, body)); if (opened.length || journey.opening || this.rest > 0) return opened;
+    const which = around.friend(journey, body); if (which === null) return [];
+    this.rest = TUNING.touch.again; this.lessons.touch(); return [{ type: 'touched', which }];
+  }
 
   /** Shift runs. Under the wave the legs decide by themselves. */
   private pace(run: boolean): number { return 1 + (TUNING.walk.run - 1) * Math.max(Number(run), this.journey.hurry); }
@@ -32,7 +41,7 @@ export class Visit {
 
   update(dt: number, wish: Wish): VisitEvent[] {
     if (this.stage === 'title' || this.stage === 'paused') return [];
-    const { journey, body, around } = this, events: VisitEvent[] = [], still = this.stage === 'revealed';
+    const { journey, body, around } = this, events: VisitEvent[] = [], still = this.stage === 'revealed'; this.rest = Math.max(0, this.rest - dt);
     if (step(body, still ? { ahead: 0, aside: 0 } : wish, dt, around.bounds(journey), this.pace(wish.run === true), this.gait())) events.push({ type: 'step' });
     if (!still) this.lessons.update(dt, journey, body, wish.run === true);
     events.push(...journey.update(dt, around.situation(journey, body)));

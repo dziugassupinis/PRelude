@@ -4,7 +4,7 @@ import { chance } from '../time/luck.ts';
 import type { Samples } from './samples.ts';
 import { noise } from './space.ts';
 
-export function buildEvents(context: BaseAudioContext, samples: Samples, dry: AudioNode, wet: AudioNode, outdoors: AudioNode) {
+export function buildEvents(context: BaseAudioContext, samples: Samples, dry: AudioNode, wet: AudioNode, outdoors: AudioNode, /** What the music holds right now. */ chord: () => readonly number[]) {
   const hiss = noise(context, 2, 0), dust = noise(context, 2, 0.75); let strikes = 0, foot = 1;
   const around = (middle: number, spread = 0.12) => middle * (1 + (chance() * 2 - 1) * spread);
   /** A gain that opens at once and falls away. */
@@ -97,7 +97,10 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
         thump(at, 41, 64, 0.4, 2.8, 0, 0.7); puff(at, { loud: 0.2, long: 2.6, rise: 1.4, tone: 900, to: 90, sharp: 0.5, echoes: 0.6 }); for (const [later, side] of [[0.5, 0], [1.1, 0.2], [1.5, -0.7], [1.9, 0.7]] as const) { thump(at + later, 58, 40, 0.24, 0.5, side, 0.8); puff(at + later, { loud: 0.08, long: 0.2, tone: 420, kind: 'lowpass', deep: true, side, echoes: 0.8 }); }
         for (let i = 0; i < 16; i++) puff(at + 0.4 + chance() * 3, { loud: 0.01 + chance() * 0.03, long: 0.02 + chance() * 0.05, tone: 500 + chance() * 900, sharp: 3, side: chance() * 1.6 - 0.8, echoes: 0.8 }); return;
       }
-      if (what.kind === 'chime') { const midi = [67, 74, 79, 83, 86, 79, 74, 81][what.which % 8]!; ring(at + chance() * 0.1, 440 * 2 ** ((midi - 69) / 12), 0.05, 2.2, what.side); return; }
+      if (what.kind === 'chime') {
+        // Up through three octaves of the chord the organ holds, and down again.
+        const turn = what.which % 22, step = turn < 12 ? turn : 22 - turn, midi = chord()[1 + step % 4]! + 12 + 12 * Math.floor(step / 4); ring(at, 440 * 2 ** ((midi - 69) / 12), 0.12 * what.loud * (72 / midi) ** 1.2, 1.2 + what.loud, what.side); if (what.loud > 0.9) thump(at, 98, 74, 0.2, 0.9, what.side * 0.5, 0.8); return;
+      }
       if (what.kind === 'call') { call(at, what.far, what.side, what.size); return; }
       // Thunder arrives after the light, and the far one has lost its sharp part on the way.
       const { far, side, size } = what, near = Math.max(0, 1 - far / 700), later = at + Math.min(2.4, far / 340), name = far < 160 ? 'thunder3' : `thunder${[6, 1, 5, 2, 4, 3][strikes++ % 6]!}`;
