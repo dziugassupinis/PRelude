@@ -5,17 +5,23 @@
  * drawn sharp on top of it.
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, max, min, pow, dot, abs, sign, atan, asin, sin, cos, smoothstep, length, hash, cameraWorldMatrix } from 'three/tsl';
+import { Fn, If, Loop, Break, uniform, instanceIndex, instancedArray, texture, texture3D, textureStore, uvec2, vec2, vec3, vec4, float, uint, mix, clamp, exp, sqrt, max, min, pow, dot, abs, sign, atan, asin, sin, cos, smoothstep, length, hash, cameraWorldMatrix, uniformArray, acos, normalize } from 'three/tsl';
+import { lasting, reached, type Wave } from '../../../core/aurora.ts';
+import { smooth } from '../../../core/noise.ts';
+import { TUNING } from '../../../core/tuning.ts';
 import { LIGHT } from '../ground/shape.ts';
 import type { Lumps } from '../lumps.ts';
 import { buildStars } from '../stars.ts';
 
+/** What a touch turns the green into, one after another: rose, gold, blue, violet. In the sky, and as light on the snow. */
+const DYES = [[1, 0.09, 0.3], [1, 0.46, 0.05], [0.05, 0.4, 1], [0.5, 0.1, 1]] as const, GREEN = [0.02, 0.1, 0.06] as const;
 const WIDE = 3072, TALL = 1280, PI = Math.PI;
 /** From a direction to a place in the picture. The horizon is in the middle and gets the most room. */
 const placeOf = (dir) => { const rise = asin(clamp(dir.y, -1, 1)).div(PI / 2); return vec2(atan(dir.x, dir.z.negate()).div(2 * PI).add(0.5), sign(rise).mul(sqrt(abs(rise))).mul(0.5).add(0.5)); };
 
 export function buildHeavens(noise: Lumps, disc: THREE.Texture) {
-  const u = { clock: uniform(0), aurora: uniform(0), moonAt: uniform(new THREE.Vector3(...LIGHT.mountain)), moonlight: uniform(new THREE.Color(0.74, 0.86, 1)), /** Where the eye is: metres along and across, and above the clouds. */ eye: uniform(new THREE.Vector3(0, 20, 0)), frame: uniform(0, 'uint'), blend: uniform(1) };
+  const u = { clock: uniform(0), aurora: uniform(0), moonAt: uniform(new THREE.Vector3(...LIGHT.mountain)), moonlight: uniform(new THREE.Color(0.74, 0.86, 1)), /** Where the eye is: metres along and across, and above the clouds. */ eye: uniform(new THREE.Vector3(0, 20, 0)), frame: uniform(0, 'uint'), blend: uniform(1), /** Whether any wave runs. */ touched: uniform(0), /** What the northern lights throw on the snow. */ tint: uniform(new THREE.Color(...GREEN)) };
+  const starts = Array.from({ length: TUNING.sky.most }, () => new THREE.Vector4(0, 1, 0, 0)), dyes = Array.from({ length: TUNING.sky.most }, () => new THREE.Vector4()), S = uniformArray(starts), D = uniformArray(dyes);
   const map = new THREE.StorageTexture(WIDE, TALL), memory = instancedArray(WIDE * TALL, 'vec4'), stars = buildStars(noise);
   Object.assign(map, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const read = (at) => texture3D(noise.box, at, 0);
@@ -48,7 +54,7 @@ export function buildHeavens(noise: Lumps, disc: THREE.Texture) {
       const p = u.eye.xz.add(dir.xz.mul(t)).toConst(), y = u.eye.y.add(dir.y.mul(t)).toConst(), top = lumps(p).toConst(), inside = top.sub(y).toConst();
       If(inside.greaterThan(0), () => {
         const lamp = u.moonAt.xz.normalize(), ahead = lumps(p.add(lamp.mul(26))).toConst(), further = lumps(p.add(lamp.mul(80))).toConst(), open = clamp(top.sub(ahead).div(26).add(0.42), 0, 1).mul(clamp(top.sub(further).div(80).add(0.62), 0, 1)).toConst();
-        const light = moon.mul(open.mul(1.5).add(0.06)).mul(silver).add(vec3(0.017, 0.031, 0.062).mul(clamp(inside.div(-46).add(1), 0.35, 1))).add(vec3(0.02, 0.13, 0.07).mul(u.aurora).mul(clamp(top.div(40).add(0.6), 0.1, 1)).mul(0.5)).toConst();
+        const light = moon.mul(open.mul(1.5).add(0.06)).mul(silver).add(vec3(0.017, 0.031, 0.062).mul(clamp(inside.div(-46).add(1), 0.35, 1))).add(vec3(u.tint).mul(1.25).mul(u.aurora).mul(clamp(top.div(40).add(0.6), 0.1, 1)).mul(0.5)).toConst();
         const pass = exp(min(inside, 14).mul(dt).mul(-0.012)).toConst(), took = left.mul(pass.oneMinus()).toConst(); glow.addAssign(light.mul(took)); seen.addAssign(t.mul(took)); left.mulAssign(pass);
       });
       If(left.lessThan(0.02), () => { Break(); });
@@ -77,15 +83,42 @@ export function buildHeavens(noise: Lumps, disc: THREE.Texture) {
     const z = sqrt(max(at.x.mul(at.x).add(at.y.mul(at.y)).oneMinus(), 0)).toConst(), tilt = vec2(at.x.mul(0.94).sub(at.y.mul(0.34)), at.y.mul(0.94).add(at.x.mul(0.34))).toConst(), face = texture(disc, vec2(atan(tilt.x.negate(), z).div(2 * PI).add(0.5), asin(clamp(tilt.y, -1, 1)).div(PI).oneMinus().sub(0.5)), 0).rgb;
     return vec4(face.mul(face).mul(vec3(3.5, 3.55, 3.4)).add(0.1).mul(z.mul(0.22).add(0.78)), smoothstep(1.012, 0.985, r).mul(front.select(1, 0)));
   });
+  /**
+   * The sky while waves of colour run through it. They are too quick for the slow picture, so they come on top of it: what is
+   * brighter there than the empty night must be northern lights, and those are bent, lit up and dyed.
+   */
+  const waving = Fn(([dir]) => {
+    const push = vec3(0).toVar(), dye = vec3(0).toVar(), dyed = float(0).toVar(), shine = float(0).toVar(), ragged = read(vec3(dir.xz.mul(0.5), u.clock.mul(0.01))).r.sub(0.45).mul(0.8).add(read(vec3(dir.xz.mul(1.1), 0.3)).r.sub(0.45).mul(0.25)).toConst();
+    Loop(TUNING.sky.most, ({ i }) => {
+      const start = S.element(i).toConst(), colour = D.element(i).toConst();
+      If(start.w.greaterThan(0), () => {
+        const near = clamp(dot(dir, start.xyz), -1, 1).toConst(), late = start.w.sub(acos(near)).add(ragged.mul(smoothstep(0, 0.7, start.w))).toConst(), crest = exp(pow(late.sub(0.1).div(mix(float(0.42), float(0.13), smoothstep(0.1, 0, late))), 2).negate()).mul(smoothstep(0, 0.25, start.w)).mul(smoothstep(3.9, 2.2, start.w)).toConst(), behind = smoothstep(-0.06, 0.34, late).mul(colour.w).toConst();
+        dye.assign(mix(dye, colour.rgb, behind)); dyed.assign(mix(dyed, 1, behind)); shine.addAssign(crest); push.addAssign(normalize(dir.sub(start.xyz.mul(near)).add(0.0001)).mul(sin(late.mul(11)).mul(crest).mul(0.055)));
+      });
+    });
+    const bent = normalize(dir.add(push)).toConst(), empty = night(bent).toConst(), lights = max(colour(bent).sub(empty), 0).toConst(), bright = dot(lights, vec3(0.32, 0.62, 0.3)).toConst(), high = smoothstep(-0.01, 0.12, dir.y).toConst();
+    const now = mix(lights, dye.mul(bright).mul(1.5).add(lights.mul(0.06)), dyed.mul(0.92)).mul(shine.min(1.6).mul(2.4).add(1)).add(dye.mul(shine.min(1)).mul(0.03).mul(u.aurora));
+    return mix(colour(dir), empty.add(now), high);
+  });
   /** Everything, sharp. For the sky itself. */
   const whole = Fn(([dir]) => {
-    const base = colour(dir).toVar(), clear = smoothstep(-0.004, 0.05, dir.y).toConst();
+    const base = vec3(0).toVar(); If(u.touched.greaterThan(0), () => { base.assign(waving(dir)); }).Else(() => { base.assign(colour(dir)); }); const clear = smoothstep(-0.004, 0.05, dir.y).toConst();
     If(clear.greaterThan(0), () => { const near = dot(dir, u.moonAt), m = moon(dir).toConst(); base.addAssign(stars(dir).mul(clear).mul(smoothstep(0.985, 0.9, near).mul(0.8).add(0.2)).mul(m.a.oneMinus()).mul(0.85)); base.assign(mix(base, m.rgb, m.a.mul(clear))); });
     return base;
   });
   let count = 0;
   return {
     u, map, colour, whole,
+    /** Shows the waves, and lets them light the snow while they pass overhead. */
+    waves(all: readonly Wave[], calm: boolean): void {
+      u.touched.value = Number(all.length > 0); const [r, g, b] = GREEN, light = [r, g, b]; let flash = 0;
+      for (let i = 0; i < TUNING.sky.most; i++) {
+        const wave = all[i]; if (!wave) { starts[i]!.w = 0; continue; }
+        const dye = DYES[wave.which % DYES.length]!, front = reached(wave.since), left = lasting(wave.since), late = front - Math.acos(Math.max(-1, Math.min(1, wave.y))), over = smooth(-0.3, 0.5, late) * left; starts[i]!.set(wave.x, wave.y, wave.z, Math.max(0.0001, front)); dyes[i]!.set(...dye, left);
+        dye.forEach((much, k) => { light[k] = light[k]! + (much * 0.135 - light[k]!) * over; }); flash += Math.exp(-(((late - 0.1) / 0.6) ** 2)) * Math.min(1, front * 2);
+      }
+      (u.tint.value as THREE.Color).setRGB(light[0]!, light[1]!, light[2]!).multiplyScalar(1 + Math.min(1.4, flash) * (calm ? 0.8 : 3));
+    },
     update(renderer: THREE.WebGPURenderer, all: boolean): void { u.blend.value = all ? 1 : 0.13; for (let i = 0; i < (all ? 16 : 1); i++) { count += 1; u.frame.value = ORDER[count % 16]; renderer.compute(paint); } },
   };
 }

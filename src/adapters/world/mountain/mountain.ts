@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { MOUNTAIN, SLIDE, groundAt, mountainBounds, mountainProgress, mountainWeather, pathX } from '../../../core/mountain.ts';
 import { mix, smooth } from '../../../core/noise.ts';
+import { Waves } from '../../../core/aurora.ts';
 import { TUNING } from '../../../core/tuning.ts';
 import { roomBounds } from '../../../core/walk.ts';
 import { buildDoor } from '../door.ts';
@@ -42,7 +43,7 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
   const { slabs } = room, torn = { roof: slabs.roof, right: slabs.right, far: slabs.far, left: slabs.left, back: slabs.backShut }, homes = new Map(Object.entries(torn).map(([name, one]) => [name, one.position.clone()]));
   const pivot = new THREE.Vector3(), axis = new THREE.Vector3(), bent = new THREE.Quaternion(), tumble = new THREE.Quaternion(), wild = new THREE.Vector3(0.5, 0.3, 0.8).normalize(), light = new THREE.Vector3(0, 1.5, -4.1), told = new Set<string>(), high = new THREE.Color(), low = new THREE.Color();
   const surfaceAt = (x: number, z: number): number => (Math.abs(x) < half + 0.1 && z < 0.1 && z > -length - 0.1 ? 0 : groundAt(x, z));
-  let shake = 0, idle = 0, painted = false;
+  let shake = 0, idle = 0, painted = false, lights = 0, sung = 0; const waves = new Waves(); /** How many run right now. For tests. */ object.userData.waves = () => waves.all.length;
   const paint = (colour: { value: unknown }, day: number, night: readonly [number, number, number], dayColour: readonly [number, number, number]) => { (colour.value as THREE.Color).copy(high.setRGB(...dayColour)).multiplyScalar(day).add(low.setRGB(...night)); };
 
   /** Bends a slab around the edge that holds it, until that gives way too and the wind has it. */
@@ -66,9 +67,13 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
       // The clouds are still close when the white clears, then they sink.
       (heavens.u.eye.value as THREE.Vector3).set(body.x, eye - MOUNTAIN.clouds - 9 * (1 - smooth(SLIDE.hits + 2, SLIDE.hits + 13, story)), body.z);
 
+      // Each touch of the sky sends a wave of colour through the northern lights.
+      lights = phase === 'outside' ? now.aurora : 0; waves.update(dt); heavens.waves(waves.all, calm); for (const { which, x, z } of waves.all) if (which >= sung) { sung = which + 1; tell({ kind: 'aurora', which, side: x * Math.cos(body.yaw) - z * Math.sin(body.yaw) }); }
+      const { r, g, b } = heavens.u.tint.value as THREE.Color;
+
       // Light: grey from everywhere in the storm, then the moon, the snow and the northern lights.
       const day = night ? 0 : mix(1, 0.62, smooth(SLIDE.lull, SLIDE.lull + 5, story)), green = now.aurora * Number(night), dark = Number(night);
-      paint(air.sky.u.high, day, [0.013 * dark + 0.004 * green, 0.024 * dark + 0.026 * green, 0.056 * dark + 0.016 * green], [0.5, 0.58, 0.68]); paint(air.sky.u.side, day, [0.018 * dark, 0.031 * dark + 0.01 * green, 0.062 * dark + 0.007 * green], [0.4, 0.47, 0.56]); paint(air.sky.u.low, day, [0.026 * dark, 0.04 * dark + 0.012 * green, 0.075 * dark], [0.3, 0.35, 0.42]); paint(air.sky.u.glow, 0, [0.05 * dark, 0.062 * dark, 0.08 * dark], [0, 0, 0]);
+      paint(air.sky.u.high, day, [0.013 * dark + 0.26 * r * green, 0.024 * dark + 0.26 * g * green, 0.056 * dark + 0.26 * b * green], [0.5, 0.58, 0.68]); paint(air.sky.u.side, day, [0.018 * dark + 0.1 * (r - 0.02) * green, 0.031 * dark + 0.1 * g * green, 0.062 * dark + 0.11 * b * green], [0.4, 0.47, 0.56]); paint(air.sky.u.low, day, [0.026 * dark, 0.04 * dark + 0.012 * green, 0.075 * dark], [0.3, 0.35, 0.42]); paint(air.sky.u.glow, 0, [0.05 * dark, 0.062 * dark, 0.08 * dark], [0, 0, 0]);
       (air.sky.u.from.value as THREE.Vector3).copy(heavens.u.moonAt.value as THREE.Vector3); (u.upper.value as THREE.Color).setRGB(0.55, 0.62, 0.71).multiplyScalar(day); (u.lower.value as THREE.Color).setRGB(0.33, 0.38, 0.45).multiplyScalar(day);
       air.moon.intensity = dark * 3.3; air.moon.shadow.autoUpdate = night; air.follow(origin.x + body.x - Math.sin(body.yaw) * 7, origin.y + eye - 1.6, origin.z + body.z - Math.cos(body.yaw) * 7);
 
@@ -97,6 +102,8 @@ export async function buildMountain({ walls, floor, bounce, portal, wisp, halo, 
     },
     prepare(gpu, { journey }) { if (!painted || (journey.chapter.id === 'mountain' && journey.story > SLIDE.breaks)) { heavens.update(gpu, !painted); painted = true; } },
     step(body, left) { if (surfaceAt(body.x, body.z) !== 0) snow.press(body.x, body.z, body.yaw, left, groundAt); },
+    near: ({ pitch }) => (lights > TUNING.sky.from && pitch > TUNING.sky.down ? { what: 'sky', which: 0 } : null),
+    touched(_, body) { waves.touch(body); },
     summon(body) { const z = Math.max(MOUNTAIN.door.z, body.z - 5.5); doorAt.set(body.x, groundAt(body.x, z) + 0.05, z); door.object.position.copy(doorAt); },
     sun: () => ({ direction: heavens.u.moonAt.value as THREE.Vector3, power: (air.u.night.value as number) * 0.35 }),
     dispose() { air.moon.intensity = 0; air.moon.shadow.autoUpdate = false; release(object, [snowy.snow, snowy.rock].flatMap(({ colour, normal, arh }) => [colour, normal, arh])); },

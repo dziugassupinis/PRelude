@@ -1,8 +1,8 @@
 import { TUNING } from './tuning.ts';
 import type { Body, Spot } from './walk.ts';
 
-/** What can be touched besides doors: a jellyfish, and the shell on the seabed. */
-export type Touchable = 'friend' | 'shell';
+/** What can be touched besides doors: a jellyfish, the shell on the seabed, and the northern lights. */
+export type Touchable = 'friend' | 'shell' | 'sky';
 /** Something in the air that can be touched, in metres from the threshold. */
 export interface Floating extends Spot { readonly y: number }
 

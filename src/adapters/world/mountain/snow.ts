@@ -36,7 +36,7 @@ export function buildSnow(air: MountainAir, shape: Shape, later: Shape, ring: Ri
   far.outputNode = Fn(() => {
     const p = here.toConst(), v = normalWorld.toConst(), rough = noise(p.mul(0.0085)).toConst(), fine = noise(p.mul(0.034)).toConst(), lies = smoothstep(0.4, 0.62, v.y.add(rough.g.sub(0.45).mul(0.34)).add(fine.b.sub(0.45).mul(0.22))).toConst();
     const bent = normalize(v.add(vec3(rough.b.sub(0.45), 0, fine.g.sub(0.45)).mul(0.5))), lamp = max(dot(bent, vec3(...LIGHT.mountain)), 0).mul(shaded()), base = mix(vec3(0.1, 0.112, 0.14), SNOW, lies).toConst();
-    const lit = base.mul(vec3(heavens.u.moonlight).mul(lamp).mul(0.86).add(vec3(0.03, 0.052, 0.1)).add(vec3(0.02, 0.1, 0.06).mul(u.aurora).mul(v.y).mul(0.4)));
+    const lit = base.mul(vec3(heavens.u.moonlight).mul(lamp).mul(0.86).add(vec3(0.03, 0.052, 0.1)).add(vec3(heavens.u.tint).mul(u.aurora).mul(v.y).mul(0.4)));
     const air2 = air.veil(positionWorld).toConst(); return vec4(mix(lit, air2.rgb, air2.a), 1);
   })();
   const peaks = new THREE.Mesh(shapeOf(ring), far); peaks.frustumCulled = false; peaks.name = 'peaks';

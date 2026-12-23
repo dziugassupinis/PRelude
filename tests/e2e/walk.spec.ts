@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const PR = 'https://github.com/octocat/hello-world/pull/42';
-type Game = { begin(): void; forward(seconds: number, until?: () => boolean): void; hold(on: boolean): void; bot(on: boolean): void; jump(chapter: string, story: number, z?: number, yaw?: number, pitch?: number): Promise<void>; world: { places: Map<number, { id: string; object: { traverse(each: (one: { name: string; userData: { lit(): number } }) => void): void } }> }; ears: { on: boolean }; visit: { stage: string; body: { z: number; yaw: number }; journey: { index: number; chapter: { id: string }; phase: string; door: number; story: number } } };
+type Game = { begin(): void; forward(seconds: number, until?: () => boolean): void; hold(on: boolean): void; bot(on: boolean): void; jump(chapter: string, story: number, z?: number, yaw?: number, pitch?: number): Promise<void>; world: { places: Map<number, { id: string; object: { userData: { waves?(): number }; traverse(each: (one: { name: string; userData: { lit(): number } }) => void): void } }> }; ears: { on: boolean }; visit: { stage: string; body: { z: number; yaw: number }; journey: { index: number; chapter: { id: string }; phase: string; door: number; story: number } } };
 declare const game: Game;
 
 /** Opens the game and fails the test on any error the browser reports, broken security rules included. */
@@ -95,6 +95,16 @@ test('stops the storm while the shell is at the ear, and lets it go on', async (
   const story = () => page.evaluate(() => game.visit.journey.story), wait = (seconds: number) => page.evaluate((s) => { game.forward(s); }, seconds);
   await page.keyboard.press('KeyE'); await wait(1); const stopped = await story(); await expect(page.locator('#lesson .on')).toContainText('Listen'); await wait(4); expect(await story()).toBe(stopped); await expect(page.locator('body')).not.toHaveAttribute('data-reach', /.*/);
   await page.keyboard.press('KeyE'); await wait(2); expect(await story()).toBeGreaterThan(stopped + 1); expect(errors).toEqual([]);
+});
+
+test('lets the player touch the northern lights', async ({ page }) => {
+  const errors = await open(page, '');
+  await page.evaluate(async () => { game.begin(); game.hold(true); await game.jump('mountain', 20, -60, 0, 0.2); game.forward(0.5); }); await expect(page.locator('body')).not.toHaveAttribute('data-reach', /.*/);
+  await page.evaluate(async () => { await game.jump('mountain', 54, -104, 0, 0.2); game.forward(0.5); }); await expect(page.locator('#open')).toContainText('Touch the sky'); await expect(page.locator('body')).toHaveAttribute('data-reach', 'teach');
+  const lit = () => page.evaluate(() => { const place = [...game.world.places.values()].find(({ id }) => id === 'mountain')!; return place.object.userData.waves!(); });
+  expect(await lit()).toBe(0); await page.keyboard.press('KeyE'); await page.evaluate(() => { game.forward(1); }); expect(await lit()).toBe(1); await page.keyboard.press('KeyE'); await page.evaluate(() => { game.forward(1); }); expect(await lit()).toBe(2);
+  // Once the player knows, the sky is just the sky again.
+  await expect(page.locator('body')).not.toHaveAttribute('data-reach', /.*/); expect(errors).toEqual([]);
 });
 
 test('is silent until M is pressed, and loads no sound before that', async ({ page }) => {

@@ -74,7 +74,7 @@ export async function buildStage(host: HTMLElement, options: { calm: boolean; on
       return { progress: place.progress(body.x, body.z), toDoor: away, facesDoor: away < 0.4 || (dx * aheadX + dz * aheadZ) / away > 0.55, past: Math.abs(dx) < 0.7 ? dz : -9, depth: -body.z, backUnseen: Math.acos(Math.max(-1, Math.min(1, -(aheadX * body.x + aheadZ * body.z) / back))) > hidden, nextReady: api.isReady(journey.index + 1), speed: Math.hypot(body.vx, body.vz) };
     },
     near(journey: Journey, body: Body) { return journey.phase === 'outside' ? current(journey).near?.(body) ?? null : null; },
-    touched(journey: Journey, which: number): void { current(journey).touched?.(which); },
+    touched(journey: Journey, which: number, body: Body): void { current(journey).touched?.(which, body); },
     step(journey: Journey, body: Body): void { current(journey).step?.(body, Math.floor(body.stride) % 2 === 0); },
     /** The player stepped into the next world. The body's place is now counted from the new threshold. */
     react(event: JourneyEvent, journey: Journey, body: Body): void {

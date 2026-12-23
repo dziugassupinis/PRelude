@@ -16,6 +16,8 @@ export const TUNING = {
   touch: { reach: 6.5, aside: 0.6, again: 0.45, speed: 17, shown: 8 },
   /** Something lying on the ground: metres, and how far aside in radians. Then the seconds at most that it is held, until time stands still, and until it runs again. */
   shell: { reach: 2.9, aside: 1.05, longest: 15, stops: 0.8, runs: 0.55, /** How long the hint about the sound stays. */ hint: 6 },
+  /** Touching the northern lights: how bright they have to be, how far down one may look, and the lowest place a wave begins at. Then radians per second, the seconds a colour stays and fades, and how many waves there can be. */
+  sky: { from: 0.15, down: -0.14, lowest: 0.3, speed: 1.15, stays: 7, fades: 6, most: 6 },
   /** Loose stones on the moon: metres per second squared, then speed ahead and up as a part of its own and a part of the walk, radians to the side, how far a foot reaches, and what is left after a bounce. */
   stones: { gravity: 0.42, along: [2.2, 0.78], up: [1.1, 0.26], aside: 0.24, foot: 0.36, bounce: 0.38 },
   text: { why: 120 },

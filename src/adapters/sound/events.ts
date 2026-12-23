@@ -112,6 +112,12 @@ export function buildEvents(context: BaseAudioContext, samples: Samples, dry: Au
         const { side, far, hard, landed } = what, loud = (landed ? 0.3 : 0.55) * (0.4 + 0.6 * hard) / (1 + far * 0.09); thump(at, landed ? 88 : 132, landed ? 46 : 58, loud, landed ? 0.24 : 0.16, side, 0.7);
         puff(at, { loud: loud * 0.4, long: 0.05, tone: around(landed ? 420 : 760), sharp: 2.2, side, echoes: 0.6 }); if (!landed) puff(at + 0.02, { loud: loud * 0.22, long: 0.3, rise: 0.03, tone: 300, kind: 'lowpass', sharp: 0.4, side, echoes: 0.2 }); return;
       }
+      if (what.kind === 'aurora') {
+        // The chord runs up like a hand over a harp of ice, from where the player looks out to both sides, and the air shimmers after it.
+        const { side, which } = what, notes = chord().slice(1), steps = 13, down = which % 2 === 1;
+        for (let i = 0; i < steps; i++) { const k = down ? steps - 1 - i : i, midi = notes[k % 4]! + 12 * (1 + Math.floor(k / 4)); ring(at + 0.02 + i * 0.085 + i * i * 0.004, 440 * 2 ** ((midi - 69) / 12), 0.075 * (72 / midi) ** 1.3 * (1 - i * 0.035), 2.6, Math.max(-1, Math.min(1, side * (1 - i / steps) + (i % 2 ? 1 : -1) * i / steps * 0.9))); }
+        thump(at, 52, 78, 0.2, 2.6, side * 0.3, 0.6); for (const [later, from] of [[0.05, side], [0.5, -0.8], [0.7, 0.8]] as const) puff(at + later, { loud: 0.035, long: 2.2, rise: 0.8, tone: 2400, to: 6800, sharp: 1.4, side: from, echoes: 0.9 }); return;
+      }
       if (what.kind === 'call') { call(at, what.far, what.side, what.size); return; }
       // Thunder arrives after the light, and the far one has lost its sharp part on the way.
       const { far, side, size } = what, near = Math.max(0, 1 - far / 700), later = at + Math.min(2.4, far / 340), name = far < 160 ? 'thunder3' : `thunder${[6, 1, 5, 2, 4, 3][strikes++ % 6]!}`;

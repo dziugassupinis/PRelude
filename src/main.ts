@@ -29,7 +29,7 @@ async function play(): Promise<void> {
     for (const event of events) {
       if (event.type === 'step') { world.step(journey, body); ears.step(world.ground(journey, body)); continue; }
       if (event.type === 'revealed') { document.exitPointerLock?.(); screen.stage('revealed'); screen.title('on'); setTimeout(() => { screen.reveal(visit.invitation); }, 2600); continue; }
-      if (event.type === 'touched') { world.touched(journey, event.which); continue; }
+      if (event.type === 'touched') { world.touched(journey, event.which, body); continue; }
       world.react(event, journey, body); ears.react(event);
     }
   }
@@ -69,7 +69,7 @@ async function play(): Promise<void> {
     const real = (now - last) / 1000; last = now;
     if (!paused) advance(Math.min(real, 0.05));
     world.render();
-    const { within } = visit, offered = visit.lessons.offer(paused ? 0 : real, within === 'door' ? null : within); screen.reach(within, within === 'door' ? journey.index === 0 && journey.time > 1.6 : offered);
+    const { within } = visit, offered = visit.lessons.offer(paused ? 0 : real, within === 'door' ? null : within); /* The sky is everywhere, so it needs no dot once the player knows. */ screen.reach(within === 'sky' && !offered ? null : within, within === 'door' ? journey.index === 0 && journey.time > 1.6 : offered);
     // With the shell at the ear there is something to hear, so this is the moment to say how.
     screen.teach(visit.stage !== 'walking' ? null : journey.listening && !ears.on && journey.held < TUNING.shell.hint ? 'listen' : visit.lessons.lesson);
     if (!asked.has('fixed') && !paused && steady.tooSlow(real)) world.soften();
