@@ -1,0 +1,85 @@
+# Better water and weather: research and order of work
+
+Researched on 23 December 2026. Nothing here is built yet. Read `CLAUDE.md` first: its rules hold for all of this.
+
+## How much room there is
+
+`scripts/cost.ts` also counts the way to the graphics card and back, about 2 to 3 ms per picture. The timer of three.js
+(`GPUTimer`, new in 0.188) shows what the card itself needs. Measured on the M2 Max at 1728 x 1117, dpr 2. A picture may take 16.7 ms.
+
+| Moment | Card | | Moment | Card |
+|---|---|---|---|---|
+| room | 4.6 ms | | wave | 6.9 ms |
+| evening | 8.3 ms | | blizzard | 3.7 ms |
+| shore | 6.9 ms | | slide | 6.0 ms |
+| receding | 6.9 ms | | night | 4.8 ms |
+| storm | 6.9 ms | | avenue | 4.3 ms |
+
+On the island the sea takes 1 to 2 ms, the sand about 2, waves and sky (compute) about 1.5.
+
+Test versions of the new techniques on the same card, with random data and without drawing anything:
+
+| Technique | Time |
+|---|---|
+| Shallow water, 512 x 512 cells of 12 cm, 4 steps, with foam | 0.13 ms |
+| The same with 768 x 768 | 0.26 ms |
+| Foam that stays, on all three sizes of the open sea | 0.02 ms |
+| Mirrors: following 28 steps through the picture, 864 x 560 points | 0.12 ms |
+| Air in 160 x 90 x 64 boxes, for curtains of rain and blowing snow | 0.07 ms |
+| Flowing powder, 96 x 48 x 96 boxes, 8 pressure rounds | 0.25 ms |
+| Flowing powder, 128 x 64 x 128 boxes, 10 pressure rounds | 0.63 ms |
+
+So the calculations are cheap. What will cost time is drawing the results, and that has to be measured as it is built.
+Only one computer was measured. `soften()` makes the picture smaller on slower ones, but not a simulation, so each needs a smaller size too.
+
+## What is only imitated today
+
+- **Shore** (`island/sea.ts`): waves near the sand are a sine (`band`, `run`), the waterline moves by a few centimetres (`swash`). Nothing flows around stones or feet.
+- **Foam**: worked out anew in every picture from how much the waves fold. It can't stay behind, drift or dissolve.
+- **Mirrors**: water and puddles show only the sky. No light, door, wreck, cliff or lightning.
+- **The great wave**: one fixed curve that is made taller. It curls, but doesn't change its shape or fall.
+- **Rain**: even everywhere. No curtains, no gusts, nothing runs down cliffs or the wreck.
+- **Avalanche** (`mountain/air.ts`): billows of noise that roll. They don't push each other.
+- **Snow**: footprints are flat pictures. No snow snakes over the ground.
+
+## Order of work
+
+0. **Measure better.** Use `GPUTimer` in `scripts/cost.ts` and set the limit anew.
+1. **Mirrors.** Low risk, seen at once. Follow the mirrored ray through the depth of the last picture, as `contact.ts` already does, and take its
+   colour; where it leaves the picture, the sky as now. Used by the water, the puddles and the wet sand. The ready `SSRNode` of three.js needs normals and
+   roughness as extra pictures, so an own small one fits better.
+2. **Foam that stays.** Low risk. One picture per wave size: grows where waves fold, drifts, fades slowly. `lace()` then draws it.
+3. **A living shore.** The biggest gain and the most work. Shallow water on a fixed grid along the whole way, about 46 x 138 m
+   with 12 cm cells (384 x 1152, by its size about 0.2 ms). Fixed, so nothing has to scroll.
+   - Speeds on the edges of the cells, heights in the middle (Stelling and Duinmeijer). Clamp speeds, keep depth above zero.
+   - The open sea pushes at the outer edge. Blend both over a few metres. This seam is the hardest part.
+   - Stones, wreck and the player's legs are obstacles. The sand remembers where it was wet and dries slowly.
+   - In `receding` the sea really drains and leaves its puddles behind.
+   - It breaks where the water is steep, rises fast and is the top of a wave (the test of Chentanez and Müller). Foam and spray start there.
+     Their fix against overshooting edges is short and worth taking.
+   - Follows the clock of the story. Stands still with the shell. After `game.jump` it needs a quiet start.
+4. **Rain in curtains.** One field of gusts for everything: rain, dark patches on the sea, grass, spray. Thicker and thinner veils in the air, grey shafts below far clouds,
+   water that runs down cliffs and wreck.
+5. **The great wave.** Work out a falling wave once as a cut through the water, store its shapes over time, and draw it out sideways. Light through
+   the thin lip, spray from where it lands. High gain, medium to high risk.
+6. **Avalanche that flows.** The powder in boxes, only while it slides. Noise adds the fine edges. High gain for a few seconds, medium to high risk.
+7. **Snow.** Snakes of snow over the ground, footprints that are real dents. Low cost, small gain.
+
+## Not worth it here
+
+- **Water made of particles** (MLS-MPM). Runs with 100,000 particles in browsers, but that fills a tank, not a beach, and drawing its surface gets expensive with a sharp picture.
+- **Shallow and deep water in one simulation** (Jeschke and Wojtan). About 10 ms per step on a laptop RTX 2080, with cells of 1 m. The game already has a good open sea.
+- **New clouds.** The present ones are of the same family as those in Horizon.
+
+## Sources
+
+- Chentanez and Müller 2010, [Large bodies of water with small scale details](https://matthias-research.github.io/pages/publications/hfFluid.pdf). Read: 0.75 ms for the water of their beach on a GTX 480, tests for breaking waves.
+- Jeschke and Wojtan 2023, [Shallow water with dispersive waves](https://research-explorer.ista.ac.at/record/14240). Results and limits read. Has corrections on its page.
+- [Swash](https://github.com/Zicore/swash) (MIT): a beach in three.js and WebGPU. Its notes in `docs/notes` are the best practical source found. It reports about 0.3 ms for the water at 2048 x 2048, on a far bigger card.
+- [Inkwell water](https://github.com/siliconjungle/inkwell-webgpu-water) (MIT): 256 x 256 shore next to an open sea of sums of waves, the same mix as here.
+- [Shoreline](https://github.com/tekano/shoreline) (MIT): foam lace and water colours in the shader language of three.js.
+- [Shore Water](https://github.com/cankilic-gh/shore-water): no licence, so look, but don't copy.
+- [Foam that grows and fades](https://github.com/sebbasim/GodotOceanWaves), [particles in WebGPU](https://tympanus.net/codrops/2025/02/26/webgpu-fluid-simulations-high-performance-real-time-rendering/), [wet surfaces](https://www.fxguide.com/?p=43362).
+- Not readable, so nothing above rests on them: the slides on Horizon's storms (SIGGRAPH 2022) and on smoke in 007 First Light (SIGGRAPH 2026). How Horizon makes its breaking waves wasn't found.
+
+Whoever takes code from an MIT project has to keep its notice.

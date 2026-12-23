@@ -90,6 +90,7 @@ The user turned down knocking on the first door and wiping the ice off the lens.
 
 ## Open for the next parts
 
+- Better water and weather: researched and measured, not built. The order of work is in `WEATHER.md`.
 - Loading, as it is now: every world is built behind the spinner, because everything the graphics card builds later stops the
   walk. The large pictures of the mountain and the moon come during the walk and replace plain stand-ins.
 
