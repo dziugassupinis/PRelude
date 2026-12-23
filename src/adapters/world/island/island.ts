@@ -39,15 +39,15 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
   await breath();
   const skylight = buildSkylight(lumps), air = buildAir(skylight, shape, wisp), waves = buildWaves(); await breath();
   const shore = buildShore(air, waves, shape.bed, calmed), sand = buildSand(air, shore, shape, { ripples, fine, stony }), sea = buildSea(air, waves, shore, ripples); await breath();
-  const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(skylight), shell = buildShell(air, groundAt); await breath();
+  const palms = buildPalms(air, bark), grass = buildDuneGrass(air), weather = buildWeather(air), dome = buildDome(air), shell = buildShell(air, groundAt); await breath();
   const room = buildRoom({ walls, floor, bounce, portal, skylight, lamps: air.lamps }, { door: false }), door = buildDoor({ wood: floor, portal, lamps: air.lamps, skylight }, { alone: true });
 
   const object = new THREE.Group(), outside = new THREE.Group(), doorAt = new THREE.Vector3(ISLAND.door.x, groundAt(ISLAND.door.x, ISLAND.door.z) + 0.05, ISLAND.door.z);
   object.name = 'island'; door.object.position.copy(doorAt);
   const inTheWay: THREE.Object3D[] = [], put = (what: THREE.Object3D, x: number, z: number, options: { sink?: number; turn?: number; size?: number; roll?: number; tip?: number } = {}) => { const { sink = 0, turn = 0, size = 1, roll = 0, tip = 0 } = options; what.position.set(x, groundAt(x, z) - sink, z); what.rotation.set(tip, turn, roll, 'YXZ'); what.scale.setScalar(size); outside.add(what); inTheWay.push(what); return what; };
-  air.adopt(rocksA); air.adopt(rocksB); air.adopt(boulder); air.adopt(cliff, { tint: new THREE.Color(0.86, 0.84, 0.82) }); air.adopt(trunk, { tint: new THREE.Color(1.1, 1.05, 1) }); air.adopt(bush, { leaves: true });
+  air.adopt(rocksA, { runs: 1.6 }); air.adopt(rocksB, { runs: 1.6 }); air.adopt(boulder, { runs: 1.2 }); air.adopt(cliff, { tint: new THREE.Color(0.86, 0.84, 0.82), runs: 7 }); air.adopt(trunk, { tint: new THREE.Color(1.1, 1.05, 1) }); air.adopt(bush, { leaves: true });
   ship.traverse((one) => { if (/sail/i.test(one.name)) one.visible = false; });
-  air.adopt(ship, { tint: new THREE.Color(0.5, 0.52, 0.47), soaked: 0.85, rough: 0.9 });
+  air.adopt(ship, { tint: new THREE.Color(0.5, 0.52, 0.47), soaked: 0.85, rough: 0.9, runs: 2.2 });
   put(ship, ISLAND.ship.x, ISLAND.ship.z, { sink: 3.4, turn: 0.85, roll: 0.42, tip: 0.1 });
   put(rocksA, -15, -36, { sink: 0.35, turn: 0.4, size: 1.15 }); put(rocksB, 15.5, -40, { sink: 0.4, turn: 2.5, size: 1.2 }); put(rocksA.clone(), 14, -72, { sink: 0.4, turn: 1.8, size: 1.3 }); put(rocksB.clone(), -11, -64, { sink: 0.5, turn: 5.2, size: 1.05 }); put(rocksB.clone(), 17, -112, { sink: 0.4, turn: 0.9, size: 1.5 }); put(rocksA.clone(), -8, -124, { sink: 0.5, turn: 3.4, size: 1.35 });
   for (const [x, z, turn, size] of [[-6.5, -50, 0.3, 1], [8.8, -57, 2, 1.4], [-9.5, -84, 4, 1.7], [11.5, -92, 1, 1.5], [2, -118, 3, 0.8], [13, -128, 5, 1.9], [-4.5, -106, 2.2, 1.1], [22, -52, 0.6, 2], [-20, -46, 3.3, 1.8]] as const) put(boulder.clone(), x, z, { sink: 0.22 * size, turn, size });
@@ -84,7 +84,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
       const { story, since, phase } = journey, now = islandWeather(story), opened = phase !== 'inside', { u } = air;
       u.clockBefore.value = u.clock.value; u.clock.value += flows; u.still.value = smooth(0, 1, journey.still); (u.origin.value as THREE.Vector3).copy(origin); u.sea.value = now.sea; u.storm.value = now.storm; u.rain.value = now.rain; u.wind.value = now.wind; u.wet.value += (now.rain - (u.wet.value as number)) * Math.min(1, flows * 0.25);
       Object.assign(skylight.u.storm, { value: now.storm }); skylight.u.cover.value = mix(0.56, 1, smooth(8, 32, story)); skylight.u.haze.value = mix(0.0011, 0.0024, now.storm);
-      waves.u.clock.value += flows; waves.u.storm.value = now.storm;
+      air.gusts.update(flows, now.wind); waves.u.clock.value += flows; waves.u.storm.value = now.storm;
 
       // Walls: a tremble, light through the cracks, and down they go.
       if (opened) {
@@ -136,6 +136,7 @@ export async function buildIsland({ walls, floor, bounce, portal, wisp, halo, br
     prepare(gpu, { dt, journey, body }) {
       skylight.update(gpu, dt * (1 - journey.still), islandWeather(journey.story).wind, journey.phase === 'inside' && journey.time < 0.2);
       if (!stands) { stands = true; const above = fromAbove(gpu, inTheWay, ISLAND.ship); shore.stand(gpu, above.tops, above.at); above.done(); }
+      air.gusts.work(gpu, body.x, body.z);
       // The sea already runs while the walls still stand, so the waves have found their way when they fall.
       waves.update(gpu); shore.update(gpu, air.u.clock.value as number, islandWeather(journey.story).wave, body);
     },

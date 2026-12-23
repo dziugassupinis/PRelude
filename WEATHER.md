@@ -33,6 +33,13 @@ Pictures from before are in `shots/before-weather` (`W=1728 H=1080 DPR=2 WAIT=2`
   points stop at once, and the water is drawn before the ground, so the card skips the ground under it. Its thin edge is scattered (`grain`) and smoothed over time. A second pass for the edge cost 0.4 ms more.
   Wet sand has to swallow what is left above the sea, or a film runs down the seabed for minutes and foams. The great wave calms the shore in front of it (`calms`), or water stood 40 cm deep at the door.
   `pow()` of a negative number is nothing at all on the card, and it hides well.
+- [x] **4. Rain in curtains.** `island/gusts.ts`: one field of gusts that lies over the bay and moves with the wind. It makes rain thicker and thinner, roughens and darkens the sea, and bends the dune grass.
+  Rain hangs straight down, so how much of it lies between the eye and a place depends only on direction and distance. That is gathered once per picture into a round map of 384 x 48 points, and the haze
+  of everything looks it up. The sky uses the same map for leaning shafts under the clouds. Water runs down cliffs, stones and the wreck (`runs` in `air.adopt`). Rain rings lie in two turned layers, and each
+  drop falls somewhere else, or they stand in rows. No smaller size needed: the map costs too little to measure. The shell stops it, because it follows the clock of the weather.
+  Costs 0.2 ms, and 0.7 when a gust fills the picture under the great wave: evening 8.6, receding 9.1, storm 8.5, wave 9.7 ms.
+  Learned: the sand already uses all 16 pictures that a shader is sure to have, so the map is looked up at the corners of the triangles. Half of the noise lies under 0.47: with guessed thresholds it hardly ever
+  rained. Shafts that stand straight look like a stage curtain. Everything that is only worked out when it rains still has to run once in `prepare()`.
 
 ## How much room there is
 

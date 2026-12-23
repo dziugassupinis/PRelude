@@ -6,7 +6,7 @@ import { chance } from '../../time/luck.ts';
 import { glowing, marked } from '../glowing.ts';
 import type { Air } from './air.ts';
 
-/** Some drops can only be seen while they hang still, because a drop shows far less than a streak. */
+/** Some drops can only be seen in a gust, or while they hang still, because a drop shows far less than a streak. */
 const DROPS = 13000, FALLING = 7000, BOX = vec3(26, 15, 26), SPLASHES = 700, SEGMENTS = 190;
 export function buildWeather(air: Air) {
   const { u, skylight, groundAt } = air, object = new THREE.Group(), seed = (n: number) => hash(instanceIndex.add(n * 7919)), quad = () => new THREE.PlaneGeometry(1, 1), sheet = (count, material, order) => { const mesh = new THREE.Mesh(quad(), material); mesh.count = count; mesh.frustumCulled = false; mesh.renderOrder = order; object.add(mesh); return mesh; };
@@ -15,15 +15,17 @@ export function buildWeather(air: Air) {
   // --- rain: a box of drops that moves with the camera ---
   const blow = vec3(u.gale.x, 0, u.gale.y).mul(u.wind.mul(0.42)), fall = blow.add(vec3(0, -11.5, 0)), eye = cameraPosition, travelled = uniform(new THREE.Vector3());
   const at = fract(vec3(seed(1), seed(2), seed(3)).add(travelled).sub(eye.div(BOX))).sub(0.5).mul(BOX).add(eye), top = cameraViewMatrix.mul(vec4(at, 1)).xyz, low = cameraViewMatrix.mul(vec4(at.add(fall.mul(/* A drop that stands still is round. */ mix(float(0.024), float(0.0011).add(at.sub(eye).length().mul(0.00012)), u.still))), 1)).xyz, along = normalize(low.xy.sub(top.xy).add(0.00001)), here = top.add(low.sub(top).mul(positionGeometry.y.add(0.5)));
+  /** Rain comes in gusts: hardly any, then a wall of it. */
+  const gust = air.gusts.gust(at.xz.sub(u.origin.xz)), thick = mix(float(0.55), float(2.7), gust.mul(gust));
   const near = smoothstep(0.4, 1.6, top.z.negate()).mul(smoothstep(13, 8, top.z.negate()));
   const streak = cameraProjectionMatrix.mul(vec4(here.xy.add(vec2(along.y.negate(), along.x).mul(positionGeometry.x).mul(mix(float(0.0032).add(top.z.negate().mul(0.0009)), float(0.0125).add(top.z.negate().mul(0.0014)), u.still))), here.z, 1));
   // Each hanging drop is a small lens: dark in the middle, bright at its lower edge, with one sharp glint.
   const round = uv().sub(0.5).mul(2), away = length(round), pearl = smoothstep(1, 0.8, away).mul(smoothstep(0.35, 0.95, away).mul(0.7).add(smoothstep(0.2, 1, uv().y).mul(0.55)).add(smoothstep(0.42, 0.12, length(round.sub(vec2(-0.3, -0.35)))).mul(3.4)).add(0.12));
-  const drops = sheet(DROPS, glowing(streak, vec4(light.mul(u.rain).mul(varying(near.mul(instanceIndex.lessThan(FALLING).select(float(1), u.still)))).mul(varying(seed(4)).mul(0.5).add(0.25)).mul(mix(smoothstep(0, 0.4, uv().y).mul(0.95), pearl.mul(9), u.still)), 1)), 6), hanging = sheet(DROPS, marked(streak), 51); hanging.name = 'hanging drops';
+  const drops = sheet(DROPS, glowing(streak, vec4(light.mul(u.rain).mul(varying(near.mul(mix(thick, float(1), u.still)).mul(instanceIndex.lessThan(FALLING).select(float(1), max(u.still, gust))))).mul(varying(seed(4)).mul(0.5).add(0.25)).mul(mix(smoothstep(0, 0.4, uv().y).mul(0.95), pearl.mul(9), u.still)), 1)), 6), hanging = sheet(DROPS, marked(streak), 51); hanging.name = 'hanging drops';
 
   // --- splashes: tiny crowns where drops land, on sand and on water ---
   const beat = u.clock.mul(3.1).add(seed(11)), turn = floor(beat), age = fract(beat), spot = vec2(hash(instanceIndex.add(turn.mul(131))), hash(instanceIndex.add(turn.mul(197)).add(50021))).sub(0.5).mul(17), xz = eye.xz.sub(u.origin.xz).add(spot), ground = max(groundAt(xz), u.sea).add(0.012), base = cameraViewMatrix.mul(vec4(vec3(xz.x, ground, xz.y).add(u.origin), 1)), wide = age.mul(0.085).add(0.02), high = sin(age.mul(Math.PI)).mul(0.075);
-  const splashes = sheet(SPLASHES, glowing(cameraProjectionMatrix.mul(vec4(base.xyz.add(vec3(positionGeometry.x.mul(wide).mul(2), positionGeometry.y.add(0.5).mul(high), 0)), 1)), Fn(() => { const p = uv(), arms = sin(p.x.mul(19).add(varying(seed(5)).mul(20))).mul(0.5).add(0.5), body = smoothstep(0.75, 0, p.y.sub(p.x.sub(0.5).abs().mul(1.1)).abs().mul(3)); return vec4(light.mul(body).mul(arms).mul(varying(age).oneMinus()).mul(u.rain).mul(0.9), 1); })()), 6);
+  const splashes = sheet(SPLASHES, glowing(cameraProjectionMatrix.mul(vec4(base.xyz.add(vec3(positionGeometry.x.mul(wide).mul(2), positionGeometry.y.add(0.5).mul(high), 0)), 1)), Fn(() => { const p = uv().sub(vec2(0.5, 0)).toConst(), bead = (n: number, x: number, y: number, big: number) => smoothstep(big, big * 0.2, length(p.sub(vec2(varying(seed(n)).sub(0.5).mul(0.34).add(x), varying(seed(n + 1)).mul(0.3).add(y))).mul(vec2(1, 0.62)))), crown = smoothstep(0.1, 0, length(vec2(p.x, p.y.sub(0.12).mul(1.9))).sub(0.3).abs()).mul(0.22); return vec4(light.mul(bead(5, -0.27, 0.32, 0.075).add(bead(7, 0.02, 0.55, 0.09)).add(bead(9, 0.28, 0.26, 0.06)).add(crown)).mul(varying(age.oneMinus().mul(mix(float(0.2), float(1.4), air.gusts.gust(xz))))).mul(u.rain).mul(0.5), 1); })()), 6);
 
   // --- lightning ---
   const from = new Float32Array(SEGMENTS * 4), to = new Float32Array(SEGMENTS * 4), a = new THREE.InstancedBufferAttribute(from, 4), b = new THREE.InstancedBufferAttribute(to, 4), power = uniform(0);

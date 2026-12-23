@@ -1,7 +1,7 @@
 // @ts-nocheck -- the shader language of three.js outruns its types
 /** The ground: rippled dry sand, wet sand that mirrors the sky, stones on the seabed, puddles where the sea was. */
 import * as THREE from 'three/webgpu';
-import { texture, vec2, vec3, float, mix, smoothstep, clamp, max, normalize, cameraViewMatrix, normalWorldGeometry, sin, fract, hash, length, vec4, pow, cameraPosition, positionWorld } from 'three/tsl';
+import { Fn, If, cameraPosition, cameraViewMatrix, clamp, float, floor, fract, hash, length, max, mix, normalWorldGeometry, normalize, positionWorld, pow, sin, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { ISLAND } from '../../../core/island.ts';
 import type { Surface } from '../load.ts';
 import type { Air } from './air.ts';
@@ -28,8 +28,16 @@ export function buildSand(air: Air, shore: Shore, shape: Shape, look: SandLook) 
   const albedo = mix(ground, pow(ground, vec3(1.35)).mul(vec3(0.44, 0.44, 0.46)), soaked).mul(mix(vec3(1), vec3(0.42, 0.55, 0.34), weed)).mul(mix(float(1), float(0.5), pool));
   const roughness = mix(mix(mix(wide.arh.g, stone.arh.g, stones).mul(0.25).add(0.72), mix(float(0.36), float(0.5), stones), soaked), float(0.045), pool);
   const slope = mix(wide.slope.mul(0.75).add(near.slope.mul(0.42)).add(grains.slope.mul(close.mul(0.5))), stone.slope.mul(0.95), stones).mul(mix(float(1), float(0.62), soaked));
-  // Rain drops rings into the puddles.
-  const rings = (() => { const p = at.mul(5.5), cell = p.floor(), id = cell.x.mul(127.1).add(cell.y.mul(311.7)), age = fract(u.clock.mul(1.5).add(hash(id))), d = fract(p).sub(vec2(hash(id.add(3)), hash(id.add(7))).mul(0.5).add(0.25)), r = length(d), wave = sin(r.sub(age.mul(0.42)).mul(62)).mul(smoothstep(0.07, 0, r.sub(age.mul(0.42)).abs())).mul(age.oneMinus()); return d.div(max(r, 0.01)).mul(wave).mul(u.rain).mul(0.34); })();
+  // Rain drops rings into the puddles. Two kinds, turned against each other, and every drop falls somewhere else, or they would stand in rows.
+  const rings = Fn(() => {
+    const sum = vec2(0).toVar();
+    If(pool.mul(u.rain).greaterThan(0.02), () => { for (const [size, turn, pace, seed] of [[4.3, 0.5, 1.3, 0], [7.1, 2.1, 1.7, 57]]) {
+      const c = Math.cos(turn), s = Math.sin(turn), p = vec2(at.x.mul(c).sub(at.y.mul(s)), at.x.mul(s).add(at.y.mul(c))).mul(size).toConst(), cell = p.floor().toConst(), id = cell.x.mul(127.1).add(cell.y.mul(311.7)).add(seed).toConst(), beat = u.clock.mul(pace).add(hash(id).mul(7)).toConst(), age = fract(beat).toConst(), one = id.add(floor(beat).mul(17.7)).toConst();
+      const d = fract(p).sub(vec2(hash(one.add(3)), hash(one.add(7))).mul(0.44).add(0.28)).toConst(), r = length(d).toConst(), off = r.sub(age.mul(0.3)).toConst(), falls = smoothstep(0.35, 0.5, hash(one.add(11)).mul(air.gusts.gust(at).mul(0.7).add(0.65))).toConst();
+      const wave = sin(off.mul(68)).mul(smoothstep(0.075, 0, off.abs())).mul(age.oneMinus()).mul(smoothstep(0.5, 0.4, r)).mul(falls), way = d.div(max(r, 0.01)); sum.addAssign(vec2(way.x.mul(c).add(way.y.mul(s)), way.y.mul(c).sub(way.x.mul(s))).mul(wave));
+    } });
+    return sum.mul(u.rain).mul(0.34);
+  })();
   const bumps = mix(slope, rings, pool), /* Water lies level, whatever is under it. */ n = mix(normalWorldGeometry, vec3(0, 1, 0), pool), normal = normalize(vec3(n.x.add(bumps.x), n.y, n.z.sub(bumps.y).add(0)));
 
   const material = new THREE.MeshStandardNodeMaterial();

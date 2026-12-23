@@ -25,6 +25,8 @@ export function buildSea(air: Air, waves: Waves, shore: Shore, floorLook: Surfac
     const v = normalize(cameraPosition.sub(at)).toConst(), n = normal.toVar(), facing = max(dot(n, v), 0.02).toConst(), far = length(cameraPosition.sub(at)).toConst(), sunDir = skylight.u.sun;
     const fresnel = float(0.02).add(pow(facing.oneMinus(), 5).mul(0.98)).mul(smoothstep(2500, 200, far).mul(0.35).add(0.65)).toConst(), r = reflect(v.negate(), n).toVar(); r.y.assign(abs(r.y).max(0.015));
     const sky = mix(skylight.colour(normalize(r)), skylight.mirrored(normalize(r), float(0.35)), smoothstep(60, 900, far).mul(0.7).add(u.rain.mul(0.25))).toVar(); If(far.lessThan(500).and(foam.lessThan(0.9)), () => { sky.assign(mirrorOver(sky, at, normalize(r), smoothstep(5, 200, far).mul(0.2).add(u.rain.mul(0.12)).add(0.06))); });
+    // Gusts roughen the water. Rough water shows higher, darker sky.
+    const blown = air.gusts.gust(at.sub(u.origin).xz).mul(smoothstep(5, 14, u.wind)).toConst(); sky.mulAssign(blown.mul(-0.42).add(1.08));
     const ambient = skylight.ambient(vec3(0, 1, 0)).toConst(), sun = skylight.sunColour().mul(u.storm.oneMinus().pow(2)).toConst();
     // Glitter: the sun, broken by waves too small to draw.
     const h = normalize(sunDir.add(v)).toConst(), rough = mix(float(0.05), float(0.14), smoothstep(30, 900, far)).toConst(), a2 = rough.mul(rough).mul(rough).mul(rough).add(0.00002).toConst(), nh = max(dot(n, h), 0).toConst(), d = nh.mul(nh).mul(a2.sub(1)).add(1).toConst(), glitter = min(a2.div(d.mul(d).mul(Math.PI)), 260).mul(0.02).mul(max(dot(n, sunDir), 0)).toConst();

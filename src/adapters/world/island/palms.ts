@@ -102,7 +102,7 @@ export function buildDuneGrass(air: Air) {
   const material = new THREE.MeshSSSNodeMaterial();
   material.positionNode = Fn(() => {
     const angle = seed.mul(6.283), c = cos(angle).toConst(), s = sin(angle).toConst(), p = positionGeometry, turned = vec3(p.x.mul(c).add(p.z.mul(s)), p.y, p.z.mul(c).sub(p.x.mul(s))).mul(place.w).toConst(), force = u.wind.div(24).toConst();
-    const gust = sin(u.clock.mul(2.1).add(place.x.mul(0.35)).sub(place.z.mul(0.42))).mul(0.32).add(0.72).add(sin(u.clock.mul(mix(float(3), float(15), force)).add(flex.z.mul(31)).add(seed.mul(17))).mul(0.12)).toConst(), push = force.mul(gust).mul(1.7).add(0.05).mul(flex.x.mul(flex.x)).toConst(), size = max(length(turned), 0.001).toConst();
+    const gust = air.gusts.gust(place.xz).mul(1.05).add(0.3).add(sin(u.clock.mul(2.1).add(place.x.mul(0.35)).sub(place.z.mul(0.42))).mul(0.16)).add(sin(u.clock.mul(mix(float(3), float(15), force)).add(flex.z.mul(31)).add(seed.mul(17))).mul(0.12)).toConst(), push = force.mul(gust).mul(1.7).add(0.05).mul(flex.x.mul(flex.x)).toConst(), size = max(length(turned), 0.001).toConst();
     up.assign(flex.x); dry.assign(hash(seed.mul(977).add(flex.z.mul(57)))); facing.assign(normalize(vec3(c.mul(0.5), 0.9, s.mul(0.5))));
     const now = normalize(turned.div(size).add(vec3(u.gale.x, 0, u.gale.y).mul(push))).mul(size).add(place.xyz).toConst(); positionPrevious.assign(now); return now;
   })();
